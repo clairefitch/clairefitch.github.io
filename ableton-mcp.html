@@ -91,10 +91,10 @@ function App() {
       <header style={{ position: 'relative', background: SITE.dark, color: SITE.darkPaper, minHeight: 480, overflow: 'hidden' }}>
         <SiteNav mode="overlay" />
         <div className="hero-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: 480 }}>
-          <div className="h-padded section-hero-text section-hero-text-order" style={{ padding: '120px 64px 80px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div className="h-padded section-hero-text section-hero-text-order" style={{ padding: '120px 64px 80px', display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
             <div className="tape tape-light" style={{ marginBottom: 28, alignSelf: 'flex-start' }}>Open Source · 2024</div>
             <h1 className="display hero-display" style={{ fontSize: 72, margin: 0, color: SITE.darkPaper }}>Ableton<br/>MCP</h1>
-            <p style={{ marginTop: 28, fontSize: 20, lineHeight: 1.5, color: 'rgba(246,240,223,0.82)', maxWidth: '100%', textWrap: 'pretty' }}>
+            <p style={{ marginTop: 28, fontSize: 20, lineHeight: 1.5, color: 'rgba(246,240,223,0.82)', maxWidth: '100%', textWrap: 'pretty', overflowWrap: 'break-word' }}>
               Control Ableton Live from Claude or any MCP-compatible client. Create sessions, load instruments and effects, write MIDI, mix and route — all from natural language.
             </p>
             <div style={{ display: 'flex', gap: 18, marginTop: 32, flexWrap: 'wrap' }}>
