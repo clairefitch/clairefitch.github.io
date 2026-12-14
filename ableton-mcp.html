@@ -94,16 +94,20 @@ function App() {
           <div className="h-padded section-hero-text section-hero-text-order" style={{ padding: '120px 64px 80px', display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
             <div className="tape tape-light" style={{ marginBottom: 28, alignSelf: 'flex-start' }}>Open Source · 2024</div>
             <h1 className="display hero-display" style={{ fontSize: 72, margin: 0, color: SITE.darkPaper }}>Ableton<br/>MCP</h1>
-            <p style={{ marginTop: 28, fontSize: 20, lineHeight: 1.5, color: 'rgba(246,240,223,0.82)', maxWidth: '100%', textWrap: 'pretty', overflowWrap: 'break-word' }}>
-              Control Ableton Live from Claude or any MCP-compatible client. Create sessions, load instruments and effects, write MIDI, mix and route — all from natural language.
+            <p style={{ marginTop: 28, fontSize: 18, lineHeight: 1.5, color: 'rgba(246,240,223,0.82)', overflowWrap: 'break-word', wordWrap: 'break-word' }}>
+              Control Ableton Live from Claude. Create sessions, load instruments, write MIDI and route — all from natural language.
             </p>
             <div style={{ display: 'flex', gap: 18, marginTop: 32, flexWrap: 'wrap' }}>
               <a href="https://github.com/clairefitch/ableton-mcp" className="mono" style={{
                 background: SITE.darkPaper, color: SITE.dark, padding: '12px 20px 11px',
                 letterSpacing: '0.18em', display: 'inline-block',
               }}>GitHub →</a>
-              <a href="index.html" className="mono under-dark" style={{ color: SITE.darkPaper, paddingTop: 12 }}>← Back to home</a>
+              <a href="https://wp.me/p3liZa-aI" className="mono" style={{
+                background: 'transparent', color: SITE.darkPaper, padding: '12px 20px 11px',
+                letterSpacing: '0.18em', display: 'inline-block', border: `1px solid ${SITE.darkPaper}`,
+              }}>Read the guide →</a>
             </div>
+            <a href="index.html" className="mono under-dark" style={{ color: SITE.darkPaper, marginTop: 12, display: 'inline-block' }}>← Back to home</a>
           </div>
           <div style={{
             background: SITE.dark, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40,
