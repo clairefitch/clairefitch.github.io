@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ableton MCP — Claire Fitch</title>
+<meta name="description" content="Open-source MCP server for Ableton Live — control tracks, devices, MIDI, routing and transport from Claude or any MCP client." />
+<meta property="og:title" content="Ableton MCP — Control Ableton Live from Claude" />
+<meta property="og:description" content="Open-source MCP server for Ableton Live. Create sessions, load instruments, write MIDI, mix — all from natural language." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://clairefitch.github.io/ableton-mcp.html" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="site.jsx"></script>
+
+<script type="text/babel">
+
+function ArchDiagram() {
+  return (
+    <div style={{ background: SITE.dark, borderRadius: 4, padding: '32px 28px', fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, color: SITE.darkPaper, overflowX: 'auto', lineHeight: 1.7 }}>
+      <pre style={{ margin: 0, whiteSpace: 'pre', color: SITE.darkMuted }}>{`                                                        ┌───────────────────────────┐
+                                                   ┌──► │  Max for Live Bridge      │
+┌─────────────┐    stdio     ┌─────────────┐ WS    │    │  (tracks, MIDI, routing)  │
+│  MCP Client  │◄────────────►│  MCP Server  │◄─────┤    └───────────────────────────┘
+│  (Claude)    │              │  (Node.js)   │      │    ┌───────────────────────────┐
+└─────────────┘              └─────────────┘ TCP   │    │  Python Remote Script     │
+                                                   └──► │  (device loading/browser) │
+                                                        └───────────────────────────┘`}</pre>
+    </div>
+  );
+}
+
+function FeatureBlock({ icon, title, items }) {
+  return (
+    <div style={{ padding: '28px 0' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 16 }}>
+        <span style={{ fontSize: 20 }}>{icon}</span>
+        <h3 className="display" style={{ fontSize: 28, margin: 0 }}>{title}</h3>
+      </div>
+      <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        {items.map((it, i) => (
+          <li key={i} style={{ padding: '8px 0', borderTop: `1px solid ${SITE.rule}`, color: SITE.muted, fontSize: 16 }}>
+            {it}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function CodeBlock({ title, code }) {
+  return (
+    <div style={{ marginBottom: 24 }}>
+      {title && <div className="mono" style={{ color: SITE.faint, marginBottom: 8 }}>{title}</div>}
+      <div style={{
+        background: SITE.dark, color: SITE.darkPaper, padding: '20px 24px',
+        borderRadius: 4, fontFamily: "'IBM Plex Mono', monospace", fontSize: 13,
+        lineHeight: 1.6, overflowX: 'auto', whiteSpace: 'pre',
+      }}>
+        {code}
+      </div>
+    </div>
+  );
+}
+
+function ExampleCard({ prompt }) {
+  return (
+    <div style={{
+      padding: '14px 20px', background: SITE.card, border: `1px solid ${SITE.rule}`,
+      fontStyle: 'italic', fontSize: 17, color: SITE.ink, lineHeight: 1.5,
+    }}>
+      "{prompt}"
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <div data-screen-label="Ableton MCP">
+
+      {/* Hero */}
+      <header style={{ position: 'relative', background: SITE.dark, color: SITE.darkPaper, minHeight: 480 }}>
+        <SiteNav mode="overlay" />
+        <div className="hero-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: 480 }}>
+          <div className="h-padded section-hero-text section-hero-text-order" style={{ padding: '120px 64px 80px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div className="tape tape-light" style={{ marginBottom: 28, alignSelf: 'flex-start' }}>Open Source · 2024</div>
+            <h1 className="display hero-display" style={{ fontSize: 72, margin: 0, color: SITE.darkPaper }}>Ableton<br/>MCP</h1>
+            <p style={{ marginTop: 28, fontSize: 20, lineHeight: 1.5, color: 'rgba(246,240,223,0.82)', maxWidth: 540, textWrap: 'pretty' }}>
+              Control Ableton Live from Claude or any MCP-compatible client. Create sessions, load instruments and effects, write MIDI, mix and route — all from natural language.
+            </p>
+            <div style={{ display: 'flex', gap: 18, marginTop: 32, flexWrap: 'wrap' }}>
+              <a href="https://github.com/clairefitch/ableton-mcp" className="mono" style={{
+                background: SITE.darkPaper, color: SITE.dark, padding: '12px 20px 11px',
+                letterSpacing: '0.18em', display: 'inline-block',
+              }}>GitHub →</a>
+              <a href="index.html" className="mono under-dark" style={{ color: SITE.darkPaper, paddingTop: 12 }}>← Back to home</a>
+            </div>
+          </div>
+          <div style={{
+            background: SITE.dark, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40,
+          }}>
+            <ArchDiagram />
+          </div>
+        </div>
+      </header>
+
+      {/* What it does */}
+      <section style={{ padding: '88px 56px', borderBottom: `1px solid ${SITE.rule}` }}>
+        <div className="mono" style={{ color: SITE.accent, marginBottom: 16 }}>How it works</div>
+        <h2 className="display display-72" style={{ fontSize: 56, margin: 0, marginBottom: 20 }}>Three&nbsp;parts, one&nbsp;protocol.</h2>
+        <p style={{ fontSize: 20, color: SITE.muted, maxWidth: 720, textWrap: 'pretty', marginBottom: 48 }}>
+          A Max for Live device and a Python Remote Script run inside Ableton, exposing the Live Object Model and the Browser API over WebSocket and TCP. A Node.js MCP server bridges both to any client that speaks the Model Context Protocol.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 24 }} className="credentials-grid">
+          <div className="card" style={{ padding: '32px 28px' }}>
+            <div className="mono" style={{ color: SITE.accent, marginBottom: 12 }}>01 · Max for Live</div>
+            <h3 className="display" style={{ fontSize: 24, margin: '0 0 12px' }}>WebSocket Bridge</h3>
+            <p style={{ color: SITE.muted, fontSize: 15, margin: 0 }}>
+              Tracks, MIDI, routing, transport and device parameters via the Live API. Runs a WebSocket server on port 9100.
+            </p>
+          </div>
+          <div className="card" style={{ padding: '32px 28px' }}>
+            <div className="mono" style={{ color: SITE.accent, marginBottom: 12 }}>02 · Python Remote Script</div>
+            <h3 className="display" style={{ fontSize: 24, margin: '0 0 12px' }}>Browser API Access</h3>
+            <p style={{ color: SITE.muted, fontSize: 15, margin: 0 }}>
+              Device loading and browser search — the Browser API is only accessible from Python. TCP socket server on port 9878.
+            </p>
+          </div>
+          <div className="card" style={{ padding: '32px 28px' }}>
+            <div className="mono" style={{ color: SITE.accent, marginBottom: 12 }}>03 · MCP Server</div>
+            <h3 className="display" style={{ fontSize: 24, margin: '0 0 12px' }}>Node.js Bridge</h3>
+            <p style={{ color: SITE.muted, fontSize: 15, margin: 0 }}>
+              Routes commands to the right bridge over stdio. Works with Claude Desktop, claude.ai, Claude Code, or any MCP client.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Features */}
+      <section style={{ padding: '88px 56px', borderBottom: `1px solid ${SITE.rule}` }}>
+        <div className="mono" style={{ color: SITE.accent, marginBottom: 16 }}>Capabilities</div>
+        <h2 className="display display-72" style={{ fontSize: 56, margin: 0, marginBottom: 40 }}>What you can do.</h2>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 56px' }} className="hero-grid">
+          <FeatureBlock icon="🎚" title="Tracks" items={[
+            'Create audio, MIDI and return tracks',
+            'Delete, rename, colour, mute, solo, arm',
+            'Set volume and pan',
+          ]} />
+          <FeatureBlock icon="🎛" title="Devices" items={[
+            'Load any Ableton stock instrument or effect',
+            'Search the browser for devices by name',
+            'Get and set device parameters, bypass on/off',
+          ]} />
+          <FeatureBlock icon="🎹" title="MIDI" items={[
+            'Create clips with notes, velocity and timing',
+            'Read notes from existing clips',
+            'Set loop points and clip names',
+          ]} />
+          <FeatureBlock icon="🔀" title="Routing" items={[
+            'Set send levels to return tracks',
+            'Route tracks through groups',
+          ]} />
+          <FeatureBlock icon="▶" title="Transport" items={[
+            'Set tempo and time signature',
+            'Play, stop, record',
+            'Create and fire scenes',
+          ]} />
+          <FeatureBlock icon="📋" title="Session" items={[
+            'Get full session state — all tracks, devices, parameters',
+            'Session overview for mixing decisions',
+          ]} />
+        </div>
+      </section>
+
+      {/* Usage examples */}
+      <section style={{ padding: '88px 56px', borderBottom: `1px solid ${SITE.rule}`, background: SITE.card }}>
+        <div className="mono" style={{ color: SITE.accent, marginBottom: 16 }}>Usage</div>
+        <h2 className="display display-72" style={{ fontSize: 56, margin: 0, marginBottom: 16 }}>Just ask.</h2>
+        <p style={{ color: SITE.muted, fontSize: 19, marginBottom: 40, maxWidth: 640 }}>
+          Once connected, describe what you want in natural language. Here are some things you can say:
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }} className="hero-grid">
+          <ExampleCard prompt="Create 8 audio tracks for drum stems with a Compressor and EQ Eight on each" />
+          <ExampleCard prompt="Load Wavetable on track 1 and set up a low-pass filter with resonance at 60%" />
+          <ExampleCard prompt="Write a 4-bar MIDI pattern for a C minor chord progression: Cm - Ab - Eb - Bb" />
+          <ExampleCard prompt="Set up a mixing template with 4 return tracks: reverb, delay, parallel compression, saturation" />
+          <ExampleCard prompt="Search the browser for reverb and show me what's available" />
+          <ExampleCard prompt="Set the tempo to 140 BPM in 3/4 time and create scenes for Intro, Verse, Chorus, Outro" />
+        </div>
+      </section>
+
+      {/* Installation */}
+      <section style={{ padding: '88px 56px', borderBottom: `1px solid ${SITE.rule}` }}>
+        <div className="mono" style={{ color: SITE.accent, marginBottom: 16 }}>Setup</div>
+        <h2 className="display display-72" style={{ fontSize: 56, margin: 0, marginBottom: 40 }}>Installation.</h2>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 48 }}>
+
+          <div>
+            <div className="mono" style={{ color: SITE.faint, marginBottom: 12 }}>Step 1 · MCP Server</div>
+            <h3 className="display" style={{ fontSize: 28, margin: '0 0 16px' }}>Install the Node.js server</h3>
+            <CodeBlock code={`npm install -g ableton-mcp`} />
+            <p style={{ color: SITE.muted, fontSize: 16 }}>Or clone from source:</p>
+            <CodeBlock code={`git clone https://github.com/clairefitch/ableton-mcp.git\ncd ableton-mcp\nnpm install && npm run build`} />
+          </div>
+
+          <div>
+            <div className="mono" style={{ color: SITE.faint, marginBottom: 12 }}>Step 2 · Max for Live</div>
+            <h3 className="display" style={{ fontSize: 28, margin: '0 0 16px' }}>Install the M4L bridge device</h3>
+            <p style={{ color: SITE.muted, fontSize: 16 }}>
+              Copy the <code style={{ fontFamily: "'IBM Plex Mono', monospace", background: SITE.card, padding: '2px 6px' }}>max-for-live/</code> folder contents into a Max for Live MIDI Effect device and drop it on any MIDI track. It starts the WebSocket server on port 9100.
+            </p>
+          </div>
+
+          <div>
+            <div className="mono" style={{ color: SITE.faint, marginBottom: 12 }}>Step 3 · Remote Script</div>
+            <h3 className="display" style={{ fontSize: 28, margin: '0 0 16px' }}>Install the Python Remote Script</h3>
+            <p style={{ color: SITE.muted, fontSize: 16, marginBottom: 16 }}>
+              Copy <code style={{ fontFamily: "'IBM Plex Mono', monospace", background: SITE.card, padding: '2px 6px' }}>remote-script/AbletonMCPBridge/</code> to your MIDI Remote Scripts folder:
+            </p>
+            <CodeBlock title="Windows" code={`C:\\ProgramData\\Ableton\\Live 12\\Resources\\MIDI Remote Scripts\\AbletonMCPBridge\\`} />
+            <CodeBlock title="macOS" code={`/Applications/Ableton Live 12.app/Contents/App-Resources/MIDI Remote Scripts/AbletonMCPBridge/`} />
+            <p style={{ color: SITE.muted, fontSize: 16 }}>
+              Then in Ableton: Preferences → Link, Tempo & MIDI → Control Surface → select <strong>AbletonMCPBridge</strong>.
+            </p>
+          </div>
+
+          <div>
+            <div className="mono" style={{ color: SITE.faint, marginBottom: 12 }}>Step 4 · Configure</div>
+            <h3 className="display" style={{ fontSize: 28, margin: '0 0 16px' }}>Add to your MCP client</h3>
+            <CodeBlock title="Claude Desktop / claude.ai" code={`{
+  "mcpServers": {
+    "ableton": {
+      "command": "npx",
+      "args": ["ableton-mcp"]
+    }
+  }
+}`} />
+            <CodeBlock title="Remote setup (e.g. Pi running server, Windows running Ableton)" code={`{
+  "mcpServers": {
+    "ableton": {
+      "command": "npx",
+      "args": [
+        "ableton-mcp",
+        "--host", "192.168.1.50", "--port", "9100",
+        "--rs-host", "192.168.1.50", "--rs-port", "9878"
+      ]
+    }
+  }
+}`} />
+          </div>
+        </div>
+      </section>
+
+      {/* Requirements & limitations */}
+      <section style={{ padding: '88px 56px', borderBottom: `1px solid ${SITE.rule}` }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 56 }} className="hero-grid">
+          <div>
+            <div className="mono" style={{ color: SITE.accent, marginBottom: 16 }}>Requirements</div>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+              {[
+                'Ableton Live 11 or 12 (Suite or Standard with Max for Live)',
+                'Node.js 18+',
+                'Max for Live (included with Suite)',
+              ].map((r, i) => (
+                <li key={i} style={{ padding: '12px 0', borderTop: `1px solid ${SITE.rule}`, fontSize: 17 }}>{r}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <div className="mono" style={{ color: SITE.accent, marginBottom: 16 }}>Known limitations</div>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+              {[
+                'Track grouping — the LOM can\'t create groups (Ctrl/Cmd+G in Ableton)',
+                'Third-party VST/AU plugins — experimental via browser',
+                'Arrangement view clip placement — not yet implemented',
+                'Audio clip warping and transposition — not yet implemented',
+              ].map((r, i) => (
+                <li key={i} style={{ padding: '12px 0', borderTop: `1px solid ${SITE.rule}`, fontSize: 17, color: SITE.muted }}>{r}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section style={{ padding: '96px 56px', borderTop: `1px solid ${SITE.rule}`, background: SITE.card }}>
+        <div className="cta-grid" style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 56, alignItems: 'end' }}>
+          <div>
+            <div className="mono" style={{ color: SITE.accent, marginBottom: 16 }}>Open source · MIT</div>
+            <h2 className="display display-72" style={{ fontSize: 72, margin: 0, textWrap: 'balance' }}>
+              Contribute on GitHub.
+            </h2>
+            <p style={{ marginTop: 22, color: SITE.muted, fontSize: 19, maxWidth: 620, textWrap: 'pretty' }}>
+              Ableton MCP is MIT-licensed and open for contributions. Arrangement view, audio clips, automation, undo — there's plenty to build.
+            </p>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'flex-start' }}>
+            <a href="https://github.com/clairefitch/ableton-mcp" className="mono" style={{
+              background: SITE.ink, color: SITE.paper, padding: '18px 28px',
+              letterSpacing: '0.22em', display: 'inline-block',
+            }}>View on GitHub →</a>
+            <a href="https://github.com/clairefitch/ableton-mcp/issues" className="under mono" style={{ color: SITE.ink, paddingTop: 8 }}>
+              Report an issue →
+            </a>
+          </div>
+        </div>
+        <style>{`@media (max-width: 880px) { .cta-grid { grid-template-columns: 1fr !important; } }`}</style>
+      </section>
+
+      <SiteFooter />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
