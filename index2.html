@@ -134,23 +134,6 @@ function WorkCard({ tag, title, blurb, img, ratio, items, href }) {
   );
 }
 
-function ToolsBanner() {
-  return (
-    <section style={{ padding: '56px 56px', borderTop: `1px solid ${SITE.rule}`, background: SITE.dark, color: SITE.darkPaper }}>
-      <a href="ableton-mcp.html" style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 32, alignItems: 'center', textDecoration: 'none', color: 'inherit' }} className="hero-grid">
-        <div>
-          <div className="mono" style={{ color: SITE.darkFaint, marginBottom: 10 }}>Open Source · New</div>
-          <h3 className="display" style={{ fontSize: 36, margin: 0 }}>Ableton MCP</h3>
-          <p style={{ margin: '12px 0 0', color: SITE.darkMuted, fontSize: 17, maxWidth: 640 }}>
-            Control Ableton Live from Claude — create sessions, load instruments, write MIDI, mix and route, all from natural language.
-          </p>
-        </div>
-        <span className="mono" style={{ color: SITE.darkFaint, whiteSpace: 'nowrap' }}>View project →</span>
-      </a>
-    </section>
-  );
-}
-
 function Works() {
   return (
     <section id="works" style={{ padding: '88px 56px', borderTop: `1px solid ${SITE.rule}` }}>
@@ -270,7 +253,6 @@ function App() {
     <div data-screen-label="Home">
       <HomeHero />
       <AboutBlock />
-      <ToolsBanner />
       <Works />
       <ContactCTA />
       <SiteFooter />
