@@ -101,12 +101,6 @@ canvas#ambient-canvas { position:fixed; inset:0; z-index:0; opacity:0.6; }
 .layer-gain::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; border-radius:50%; background:var(--accent); cursor:pointer; }
 .layer-gain::-moz-range-thumb { width:12px; height:12px; border-radius:50%; background:var(--accent); border:none; cursor:pointer; }
 .layer-db { font-size:0.6rem; color:var(--text-dim); min-width:32px; text-align:right; font-variant-numeric:tabular-nums; }
-.drop-zone { border:1px dashed #2a2d36; border-radius:3px; padding:10px; text-align:center; cursor:pointer; transition:border-color 0.2s, background 0.2s; margin-top:6px; }
-.drop-zone:hover,.drop-zone.dragover { border-color:var(--accent); background:rgba(184,115,51,0.04); }
-.drop-zone-text { font-size:0.65rem; color:var(--text-dim); letter-spacing:0.05em; }
-.drop-zone input[type="file"] { display:none; }
-.audio-layer { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #1a1d25; }
-.audio-layer .layer-label { font-size:0.68rem; color:var(--text); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .layer-remove { background:none; border:none; color:var(--text-dim); font-size:0.8rem; cursor:pointer; padding:2px 4px; line-height:1; }
 .layer-remove:hover { color:var(--danger); }
 .layer-loop-btn { background:none; border:1px solid #2a2d36; color:var(--text-dim); font-size:0.55rem; padding:2px 5px; cursor:pointer; border-radius:2px; letter-spacing:0.05em; }
@@ -149,16 +143,11 @@ canvas#ambient-canvas { position:fixed; inset:0; z-index:0; opacity:0.6; }
       <div id="choices-container"></div>
 
       <div class="layers-section">
-        <div class="layers-header"><span class="layers-title">Audio Layers</span></div>
+        <div class="layers-header"><span class="layers-title">Audio</span></div>
         <div class="mix-row">
           <span class="layer-label">Synth</span>
           <input type="range" class="layer-gain" id="synth-gain" min="0" max="100" value="70">
           <span class="layer-db" id="synth-db">-3dB</span>
-        </div>
-        <div id="user-layers"></div>
-        <div class="drop-zone" id="drop-zone">
-          <input type="file" id="file-input" accept="audio/*" multiple>
-          <div class="drop-zone-text">Drop WAV / MP3 — layers bind to this node</div>
         </div>
       </div>
     </div>
@@ -566,8 +555,6 @@ const NODES = {
 // ═══════════════════════════════════════════════════════════
 let audioCtx=null, synthNodes=[], masterGain=null, synthGainNode=null, isMuted=false;
 let currentNodeId=null, navHistory=[], animFrame=null;
-const userLayers={};
-for(const id in NODES) userLayers[id]=[];
 
 const canvas=document.getElementById('ambient-canvas'), cctx=canvas.getContext('2d');
 let particles=[];
@@ -620,8 +607,6 @@ function animateCanvas(){
 
 function createNoise(a,d){const b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),dd=b.getChannelData(0);for(let i=0;i<dd.length;i++)dd[i]=Math.random()*2-1;return b}
 function stopSynth(){for(const n of synthNodes){try{if(n.stop)n.stop();if(n.disconnect)n.disconnect()}catch(e){}}synthNodes=[]}
-function stopUserAudio(id){for(const l of userLayers[id]){if(l.source){try{l.source.stop();l.source.disconnect()}catch(e){}l.source=null}if(l.gainNode){try{l.gainNode.disconnect()}catch(e){}l.gainNode=null}}}
-function startUserAudio(id){for(const l of userLayers[id]){if(!l.buffer)continue;const s=audioCtx.createBufferSource();s.buffer=l.buffer;s.loop=l.loop;const g=audioCtx.createGain();g.gain.value=l.vol;s.connect(g);g.connect(masterGain);s.start(0);l.source=s;l.gainNode=g;if(!l.loop)s.onended=()=>{l.source=null}}}
 
 function rev(inp,t,fb){const d=audioCtx.createDelay(5);d.delayTime.value=t;const f=audioCtx.createGain();f.gain.value=fb;const fl=audioCtx.createBiquadFilter();fl.type='lowpass';fl.frequency.value=2000;inp.connect(d);d.connect(fl);fl.connect(f);f.connect(d);d.connect(synthGainNode);return[d,f,fl]}
 
@@ -793,44 +778,6 @@ function buildSynth(type){
 // UI
 // ═══════════════════════════════════════════════════════════
 function valToDb(v){if(v<=0)return'-∞';return(20*Math.log10(v/100)).toFixed(0)+'dB'}
-function renderLayers(){
-  if(!currentNodeId)return;
-  const c=document.getElementById('user-layers');c.innerHTML='';
-  const layers=userLayers[currentNodeId];
-  for(let i=0;i<layers.length;i++){
-    const l=layers[i],row=document.createElement('div');row.className='audio-layer';
-    const lab=document.createElement('span');lab.className='layer-label';lab.textContent=l.name;
-    const lb=document.createElement('button');lb.className='layer-loop-btn'+(l.loop?' active':'');lb.textContent='LOOP';
-    lb.addEventListener('click',()=>{l.loop=!l.loop;if(l.source)l.source.loop=l.loop;renderLayers()});
-    const g=document.createElement('input');g.type='range';g.className='layer-gain';g.min=0;g.max=100;g.value=l.vol*100;
-    const db=document.createElement('span');db.className='layer-db';db.textContent=valToDb(l.vol*100);
-    g.addEventListener('input',()=>{l.vol=g.value/100;if(l.gainNode)l.gainNode.gain.value=l.vol;db.textContent=valToDb(g.value)});
-    const rm=document.createElement('button');rm.className='layer-remove';rm.textContent='×';
-    rm.addEventListener('click',()=>{if(l.source)try{l.source.stop()}catch(e){}if(l.gainNode)try{l.gainNode.disconnect()}catch(e){}layers.splice(i,1);renderLayers()});
-    row.append(lab,lb,g,db,rm);c.appendChild(row);
-  }
-}
-async function handleFiles(files,nodeId){
-  for(const file of files){
-    if(!file.type.startsWith('audio/')&&!/\.(wav|mp3|ogg|flac|aiff|m4a)$/i.test(file.name))continue;
-    try{
-      const ab=await file.arrayBuffer(),buf=await audioCtx.decodeAudioData(ab);
-      const l={name:file.name.replace(/\.[^.]+$/,''),buffer:buf,vol:0.7,loop:true,source:null,gainNode:null};
-      userLayers[nodeId].push(l);
-      if(currentNodeId===nodeId){
-        const s=audioCtx.createBufferSource();s.buffer=buf;s.loop=l.loop;const g=audioCtx.createGain();g.gain.value=l.vol;s.connect(g);g.connect(masterGain);s.start(0);l.source=s;l.gainNode=g;if(!l.loop)s.onended=()=>{l.source=null};
-      }
-      renderLayers();
-    }catch(e){console.warn('Could not decode:',file.name,e)}
-  }
-}
-
-const dropZone=document.getElementById('drop-zone'),fileInput=document.getElementById('file-input');
-dropZone.addEventListener('click',()=>fileInput.click());
-fileInput.addEventListener('change',e=>{if(currentNodeId&&e.target.files.length)handleFiles(e.target.files,currentNodeId);fileInput.value=''});
-dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover')});
-dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragover'));
-dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('dragover');if(currentNodeId&&e.dataTransfer.files.length)handleFiles(e.dataTransfer.files,currentNodeId)});
 
 const synthSlider=document.getElementById('synth-gain'),synthDb=document.getElementById('synth-db');
 synthSlider.addEventListener('input',()=>{if(synthGainNode)synthGainNode.gain.value=synthSlider.value/100;synthDb.textContent=valToDb(synthSlider.value)});
@@ -901,7 +848,6 @@ function crossfadeBg(nodeId){
 
 function enterNode(nodeId,pushHistory=true){
   const node=NODES[nodeId]; if(!node)return;
-  if(currentNodeId) stopUserAudio(currentNodeId);
   if(pushHistory){
     const idx=navHistory.indexOf(nodeId);
     if(idx>=0) navHistory=navHistory.slice(0,idx+1);
@@ -931,7 +877,7 @@ function enterNode(nodeId,pushHistory=true){
 
   renderTrail();
   document.querySelector('.content-area').scrollTop=0;
-  buildSynth(node.synth);startUserAudio(nodeId);renderLayers();initParticles(node.synth);crossfadeBg(nodeId);
+  buildSynth(node.synth);initParticles(node.synth);crossfadeBg(nodeId);
 }
 
 // Keyboard shortcuts for choices
