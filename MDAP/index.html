@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Music During the Australian Period</title>
+<meta name="claude:search" content="Interactive electroacoustic text adventure inspired by E.M. Forster's The Machine Stops. Branching narrative with generative Web Audio synthesis — each choice shifts the sonic environment. Designed for Wwise State/Switch integration. Upload your own audio layers per node.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0c10; --bg-panel: #12151c; --bg-panel2: #191d27;
+  --text: #c8c4b8; --text-dim: #6b6860;
+  --accent: #b87333; --accent-glow: #d4944a;
+  --highlight: #e8e0d0; --danger: #8b3a3a;
+  --choice: #2a4a3a; --choice-border: #3d6b52; --choice-hover: #345a45;
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; overflow:hidden; }
+body {
+  background:var(--bg); color:var(--text);
+  font-family:'IBM Plex Mono',monospace; font-size:14px; font-weight:300;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:env(safe-area-inset-top,0) 16px env(safe-area-inset-bottom,0);
+}
+canvas#ambient-canvas { position:fixed; inset:0; z-index:0; opacity:0.6; }
+/* Background images — two layers for crossfade */
+.bg-layer { position:fixed; inset:0; z-index:0; background-size:cover; background-position:center; opacity:0; transition:opacity 1.5s ease; pointer-events:none; }
+.bg-layer.active { opacity:0.18; }
+#app {
+  position:relative; z-index:1; width:100%; max-width:560px;
+  height:100%; display:flex; flex-direction:column; justify-content:center;
+  gap:12px; padding:12px 0;
+}
+/* Intro */
+#intro-screen {
+  text-align:center; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:24px; height:100%;
+}
+#intro-screen h1 {
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(1.6rem,5vw,2.4rem); font-weight:600;
+  color:var(--highlight); line-height:1.2; text-wrap:balance;
+}
+#intro-screen .subtitle { font-size:0.75rem; color:var(--text-dim); letter-spacing:0.15em; text-transform:uppercase; }
+#intro-screen .epigraph { font-family:'Cormorant Garamond',serif; font-style:italic; font-size:1rem; color:var(--text); max-width:320px; line-height:1.6; }
+#begin-btn {
+  background:none; border:1px solid var(--accent); color:var(--accent);
+  font-family:'IBM Plex Mono',monospace; font-size:0.8rem;
+  letter-spacing:0.2em; text-transform:uppercase;
+  padding:12px 32px; cursor:pointer; transition:background 0.3s,color 0.3s; border-radius:2px;
+}
+#begin-btn:hover,#begin-btn:focus-visible { background:var(--accent); color:var(--bg); outline:none; }
+/* Space view */
+#space-view { display:none; height:100%; flex-direction:column; }
+#space-view.active { display:flex; }
+.space-header { text-align:center; padding:8px 0; flex-shrink:0; }
+.space-number { font-size:0.6rem; color:var(--text-dim); letter-spacing:0.3em; text-transform:uppercase; margin-bottom:2px; }
+.space-title { font-family:'Cormorant Garamond',serif; font-size:clamp(1.2rem,4vw,1.6rem); font-weight:600; color:var(--highlight); }
+.content-area { flex:1; overflow-y:auto; min-height:0; -webkit-overflow-scrolling:touch; padding:0 4px; }
+.story-text { font-family:'Cormorant Garamond',serif; font-size:1.05rem; line-height:1.7; color:var(--text); }
+.story-text p { margin-bottom:1em; }
+.story-text .stage-direction { font-family:'IBM Plex Mono',monospace; font-size:0.7rem; color:var(--accent); letter-spacing:0.1em; text-transform:uppercase; margin:1.2em 0 0.6em; }
+/* Wwise state hint */
+.wwise-state { font-size:0.6rem; color:var(--text-dim); letter-spacing:0.08em; text-align:center; margin:6px 0 2px; opacity:0.6; }
+/* Choices */
+.choices { display:flex; flex-direction:column; gap:8px; margin:16px 0 10px; }
+.choice-btn {
+  background:var(--choice); border:1px solid var(--choice-border); color:var(--text);
+  font-family:'Cormorant Garamond',serif; font-size:0.95rem;
+  padding:12px 16px; cursor:pointer; border-radius:3px; text-align:left;
+  transition:background 0.2s, border-color 0.2s, color 0.2s; line-height:1.4;
+}
+.choice-btn:hover,.choice-btn:focus-visible { background:var(--choice-hover); border-color:var(--accent); color:var(--highlight); outline:none; }
+.choice-btn .choice-key { font-family:'IBM Plex Mono',monospace; font-size:0.6rem; color:var(--accent); letter-spacing:0.15em; margin-bottom:4px; display:block; }
+/* Dead end / leaf */
+.dead-end { font-family:'IBM Plex Mono',monospace; font-size:0.7rem; color:var(--text-dim); text-align:center; margin:12px 0; letter-spacing:0.1em; }
+.back-btn {
+  background:none; border:1px solid #2a2d36; color:var(--text-dim);
+  font-family:'IBM Plex Mono',monospace; font-size:0.65rem;
+  padding:6px 14px; cursor:pointer; border-radius:2px; align-self:center;
+  transition:color 0.2s, border-color 0.2s; margin:4px 0;
+}
+.back-btn:hover { color:var(--accent); border-color:var(--accent); }
+/* Trail breadcrumb */
+.trail { font-size:0.6rem; color:var(--text-dim); text-align:center; padding:4px 0; letter-spacing:0.05em; flex-shrink:0; }
+.trail span { cursor:pointer; }
+.trail span:hover { color:var(--accent); }
+.trail .sep { margin:0 4px; opacity:0.4; }
+/* Layers */
+.layers-section { border-top:1px solid #1e222c; padding-top:10px; margin-top:8px; }
+.layers-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.layers-title { font-size:0.65rem; color:var(--accent); letter-spacing:0.2em; text-transform:uppercase; }
+.mix-row { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #1a1d25; }
+.mix-row .layer-label { font-size:0.7rem; color:var(--text-dim); min-width:60px; }
+.layer-gain { -webkit-appearance:none; appearance:none; width:80px; height:4px; background:#2a2d36; border-radius:2px; outline:none; cursor:pointer; }
+.layer-gain::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; border-radius:50%; background:var(--accent); cursor:pointer; }
+.layer-gain::-moz-range-thumb { width:12px; height:12px; border-radius:50%; background:var(--accent); border:none; cursor:pointer; }
+.layer-db { font-size:0.6rem; color:var(--text-dim); min-width:32px; text-align:right; font-variant-numeric:tabular-nums; }
+.drop-zone { border:1px dashed #2a2d36; border-radius:3px; padding:10px; text-align:center; cursor:pointer; transition:border-color 0.2s, background 0.2s; margin-top:6px; }
+.drop-zone:hover,.drop-zone.dragover { border-color:var(--accent); background:rgba(184,115,51,0.04); }
+.drop-zone-text { font-size:0.65rem; color:var(--text-dim); letter-spacing:0.05em; }
+.drop-zone input[type="file"] { display:none; }
+.audio-layer { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #1a1d25; }
+.audio-layer .layer-label { font-size:0.68rem; color:var(--text); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.layer-remove { background:none; border:none; color:var(--text-dim); font-size:0.8rem; cursor:pointer; padding:2px 4px; line-height:1; }
+.layer-remove:hover { color:var(--danger); }
+.layer-loop-btn { background:none; border:1px solid #2a2d36; color:var(--text-dim); font-size:0.55rem; padding:2px 5px; cursor:pointer; border-radius:2px; letter-spacing:0.05em; }
+.layer-loop-btn.active { color:var(--accent); border-color:var(--accent); }
+/* Controls */
+.controls-row { display:flex; align-items:center; justify-content:center; gap:10px; padding:4px 0; flex-shrink:0; }
+.waveform { display:flex; align-items:center; gap:3px; }
+.waveform-bar { width:3px; height:14px; background:var(--accent); border-radius:1px; animation:pulse 1.2s ease-in-out infinite; }
+.waveform-bar:nth-child(2){animation-delay:0.15s;height:20px}.waveform-bar:nth-child(3){animation-delay:0.3s;height:10px}.waveform-bar:nth-child(4){animation-delay:0.45s;height:18px}.waveform-bar:nth-child(5){animation-delay:0.6s;height:12px}
+.paused .waveform-bar { animation:none; height:4px; opacity:0.4; }
+@keyframes pulse { 0%,100%{transform:scaleY(0.4);opacity:0.5} 50%{transform:scaleY(1);opacity:1} }
+.ctrl-btn { background:none; border:1px solid var(--text-dim); color:var(--text-dim); font-family:'IBM Plex Mono',monospace; font-size:0.6rem; letter-spacing:0.1em; padding:4px 10px; cursor:pointer; border-radius:2px; }
+.ctrl-btn:hover,.ctrl-btn:focus-visible { color:var(--accent); border-color:var(--accent); outline:none; }
+</style>
+</head>
+<body>
+<div class="bg-layer" id="bg-a"></div>
+<div class="bg-layer" id="bg-b"></div>
+<canvas id="ambient-canvas"></canvas>
+
+<div id="app">
+  <div id="intro-screen">
+    <div class="subtitle">after E.M. Forster</div>
+    <h1>Music During the<br>Australian Period</h1>
+    <p class="epigraph">"Cannot you see… that it is we that are dying, and that down here the only thing that really lives is the Machine?"</p>
+    <button id="begin-btn">Enter the Machine</button>
+    <div class="subtitle">an electroacoustic text adventure</div>
+  </div>
+
+  <div id="space-view">
+    <div class="trail" id="trail"></div>
+    <div class="space-header">
+      <div class="space-number" id="space-label"></div>
+      <div class="space-title" id="space-title"></div>
+    </div>
+
+    <div class="content-area">
+      <div class="story-text" id="story-text"></div>
+      <div class="wwise-state" id="wwise-hint"></div>
+      <div id="choices-container"></div>
+
+      <div class="layers-section">
+        <div class="layers-header"><span class="layers-title">Audio Layers</span></div>
+        <div class="mix-row">
+          <span class="layer-label">Synth</span>
+          <input type="range" class="layer-gain" id="synth-gain" min="0" max="100" value="70">
+          <span class="layer-db" id="synth-db">-3dB</span>
+        </div>
+        <div id="user-layers"></div>
+        <div class="drop-zone" id="drop-zone">
+          <input type="file" id="file-input" accept="audio/*" multiple>
+          <div class="drop-zone-text">Drop WAV / MP3 — layers bind to this node</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <div class="waveform" id="waveform">
+        <div class="waveform-bar"></div><div class="waveform-bar"></div>
+        <div class="waveform-bar"></div><div class="waveform-bar"></div>
+        <div class="waveform-bar"></div>
+      </div>
+      <button class="ctrl-btn" id="mute-btn">MUTE</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// ADVENTURE GRAPH — each node has text, synth type, and choices
+// Wwise mapping: each node.id → a Wwise State or Switch value
+// The synth field doubles as the Wwise State Group hint
+// ═══════════════════════════════════════════════════════════
+const NODES = {
+  // ── ACT I: The Cell ──
+  cell: {
+    region:'The Cell', label:'I',
+    title:'The Cell',
+    synth:'cell',
+    wwiseState:'Location/Cell_Idle',
+    text:`<p class="stage-direction">A small hexagonal room, like the cell of a bee</p><p>The room contains nothing beyond what is needed. An armchair. A reading-desk. Within reach, buttons and switches everywhere — buttons to call for food, for music, for clothing. A round aperture in the floor, sealed.</p><p>The hum of the Machine pervades everything. It is part of the air. It is part of thought.</p>`,
+    choices:[
+      { text:'Press the button marked MUSIC', to:'cell_music', key:'A' },
+      { text:'Open the round aperture in the floor', to:'cell_aperture', key:'B' },
+      { text:'Summon a lecture on the speaking apparatus', to:'cell_lecture', key:'C' }
+    ]
+  },
+  cell_music: {
+    region:'The Cell', label:'I',
+    title:'Music of the Machine',
+    synth:'cell_music',
+    wwiseState:'Location/Cell_Music',
+    text:`<p class="stage-direction">The music begins</p><p>It is not music as anyone on the surface once knew it. It arrives through the walls themselves — a programme generated by the Machine, the same programme it has generated for years. Harmonies that resolve into nothing. Rhythms that suggest breath without breathing.</p><p>This is the music during the Australian period. You have heard it before. You will hear it again. And yet something in its repetition holds you — the Machine's idea of beauty, which is the only idea of beauty that remains.</p>`,
+    choices:[
+      { text:'Listen deeper — try to hear what the Machine cannot compose', to:'cell_music_deep', key:'A' },
+      { text:'Switch the music off and sit in the hum', to:'cell_silence', key:'B' },
+      { text:'Return to the room', to:'cell', key:'C' }
+    ]
+  },
+  cell_music_deep: {
+    region:'The Cell', label:'I',
+    title:'Listening',
+    synth:'cell_deep',
+    wwiseState:'Location/Cell_Music_Deep',
+    text:`<p>You close your eyes. Beneath the programme — beneath the carefully modulated tones — there is something else. A sub-harmonic. Not designed, not intended. A resonance between the ventilation system and the structural members of the cell walls.</p><p>The Machine is singing to itself. It does not know it is singing. It has been singing for decades, and no one has listened, because no one has been quiet enough to hear.</p><p>Is this music? Or is it the sound of something beginning to fail?</p>`,
+    choices:[
+      { text:'Follow the sub-harmonic — where is it coming from?', to:'corridor_deep', key:'A' },
+      { text:'Return to the room', to:'cell', key:'B' }
+    ]
+  },
+  cell_silence: {
+    region:'The Cell', label:'I',
+    title:'The Hum',
+    synth:'cell_hum',
+    wwiseState:'Location/Cell_Silence',
+    text:`<p class="stage-direction">Silence — or what passes for it</p><p>The music stops. What remains is not silence but the Machine's own voice: the ventilation, the distant thrum of generators, the barely perceptible vibration of floors maintained at exactly the temperature of human skin.</p><p>In this hum there is a kind of honesty the music lacked. This is what the Machine sounds like when it is not performing. This is its breath.</p>`,
+    choices:[
+      { text:'Open the aperture in the floor', to:'cell_aperture', key:'A' },
+      { text:'Press MUSIC again', to:'cell_music', key:'B' }
+    ]
+  },
+  cell_lecture: {
+    region:'The Cell', label:'I',
+    title:'The Lecture',
+    synth:'cell_lecture',
+    wwiseState:'Location/Cell_Lecture',
+    text:`<p class="stage-direction">The speaking apparatus crackles</p><p>A voice arrives — another cell-dweller, lecturing on the sea. She has never seen the sea. She is lecturing on what others have lectured about the sea, which was itself a lecture derived from an earlier lecture. The original experience is five generations removed.</p><p>"The sea," she says, "produces a sound described as rhythmic. This rhythm has been compared to breathing."</p><p>You notice she is describing something the Machine already does.</p>`,
+    choices:[
+      { text:'Disconnect and descend through the aperture', to:'cell_aperture', key:'A' },
+      { text:'Request the corridor — you need to move', to:'corridor', key:'B' }
+    ]
+  },
+  cell_aperture: {
+    region:'The Cell', label:'I',
+    title:'The Aperture',
+    synth:'cell_aperture',
+    wwiseState:'Location/Cell_Aperture',
+    text:`<p class="stage-direction">The floor opens</p><p>The round plate slides aside with a sound you have never heard — metal on metal, unlubricated, reluctant. Below is a shaft, lit by strips that flicker at a frequency the Machine's specifications do not permit.</p><p>Air rises from below. It is cooler than the cell's air. It smells of something — not foul, but foreign. It smells of distance.</p><p>A ladder descends into the corridor system.</p>`,
+    choices:[
+      { text:'Descend into the corridors', to:'corridor', key:'A' },
+      { text:'Seal the aperture — this is wrong', to:'cell', key:'B' }
+    ]
+  },
+
+  // ── ACT II: The Corridors ──
+  corridor: {
+    region:'The Corridor', label:'II',
+    title:'The Corridor',
+    synth:'corridor',
+    wwiseState:'Location/Corridor_Main',
+    text:`<p class="stage-direction">The tunnels between cells stretch in every direction</p><p>Long passages, dimly lit by strips set into the ceiling. The air moves — not wind, but ventilation, a measured breath the Machine exhales through its arteries.</p><p>Others pass you, moving between cells, eyes averted. Contact is unnecessary. The Machine provides all connection that is needed.</p><p>The passages branch. Left, the tunnel slopes upward toward the airship platform. Right, it descends. Straight ahead, it narrows.</p>`,
+    choices:[
+      { text:'Take the upward slope toward the airship platform', to:'airship_platform', key:'A' },
+      { text:'Descend — follow the sound', to:'corridor_deep', key:'B' },
+      { text:'Continue straight into the narrowing passage', to:'corridor_narrow', key:'C' }
+    ]
+  },
+  corridor_deep: {
+    region:'The Corridor', label:'II',
+    title:'The Lower Corridors',
+    synth:'corridor_deep',
+    wwiseState:'Location/Corridor_Deep',
+    text:`<p class="stage-direction">The passage descends</p><p>Down here the lighting changes. The strips are older, their spectrum shifted toward amber. The hum of the Machine is louder — not the filtered, domesticated hum of the cells but something rawer. You are closer to the Machine's organs.</p><p>Through the walls you can hear it working. Pumps. Compressors. The circulation of fluids whose purpose you have never been taught. The rhythm is not quite regular. There are hesitations.</p>`,
+    choices:[
+      { text:'Follow the hesitations — find the Mending Apparatus', to:'mending', key:'A' },
+      { text:'Press your ear to the wall and listen', to:'corridor_listen', key:'B' },
+      { text:'Return upward', to:'corridor', key:'C' }
+    ]
+  },
+  corridor_listen: {
+    region:'The Corridor', label:'II',
+    title:'Through the Wall',
+    synth:'corridor_listen',
+    wwiseState:'Location/Corridor_Listen',
+    text:`<p>The wall is warm. Through it you can feel — not just hear — the Machine's internal processes. There is a regularity to them, like a heartbeat, but layered: fast pulses riding on slow pulses, riding on slower pulses still.</p><p>And beneath all of them, at the very threshold of perception, something arhythmic. A skip. A stutter. It comes at intervals of roughly ninety seconds. You count. Eighty-seven. Ninety-one. Eighty-four.</p><p>The Machine is not keeping time with itself.</p>`,
+    choices:[
+      { text:'Find the source — go to the Mending Apparatus', to:'mending', key:'A' },
+      { text:'Return to your cell and report this', to:'cell_report', key:'B' }
+    ]
+  },
+  cell_report: {
+    region:'The Cell', label:'I',
+    title:'The Report',
+    synth:'cell_report',
+    wwiseState:'Location/Cell_Report',
+    text:`<p>You press the button for the Central Committee. A voice responds — not human, not quite Machine, but the interface between them.</p><p>"Your observation has been noted. The Mending Apparatus is functioning within normal parameters."</p><p>The voice disconnects. The hum continues. But you heard what you heard. The Machine is not keeping time with itself. Something down there is counting wrong.</p>`,
+    choices:[
+      { text:'Accept the Committee\'s assurance', to:'cell', key:'A' },
+      { text:'Go to the Committee in person', to:'committee', key:'B' },
+      { text:'Return to the lower corridors', to:'corridor_deep', key:'C' }
+    ]
+  },
+  corridor_narrow: {
+    region:'The Corridor', label:'II',
+    title:'The Narrow Way',
+    synth:'corridor_narrow',
+    wwiseState:'Location/Corridor_Narrow',
+    text:`<p class="stage-direction">The walls close in</p><p>This passage is older. The construction is different — rougher, the joins visible. This is from before the Machine reached its current form, when human hands still did the building.</p><p>There is a door. It is not automatic. It has a handle — a thing you must grip and turn with your own muscles. Beyond it, you can hear air that is not ventilated. Air that moves of its own accord.</p>`,
+    choices:[
+      { text:'Turn the handle and step through', to:'surface_threshold', key:'A' },
+      { text:'This is forbidden — turn back', to:'corridor', key:'B' }
+    ]
+  },
+
+  // ── ACT III: The Airship ──
+  airship_platform: {
+    region:'The Airship', label:'III',
+    title:'The Platform',
+    synth:'airship_platform',
+    wwiseState:'Location/Airship_Platform',
+    text:`<p class="stage-direction">The embarkation platform</p><p>A vast hall, echoing. The acoustics here are different from anywhere in the cells — the ceiling is high enough that sounds return to you changed, arriving as ghosts of themselves.</p><p>An airship waits. Through its windows you can see — but you try not to look — the suggestion of outside. The stewardess announces: "The music during the Australian period will begin shortly."</p>`,
+    choices:[
+      { text:'Board the airship', to:'airship', key:'A' },
+      { text:'Stay on the platform and listen to the echoes', to:'airship_echoes', key:'B' }
+    ]
+  },
+  airship_echoes: {
+    region:'The Airship', label:'III',
+    title:'Platform Echoes',
+    synth:'airship_echoes',
+    wwiseState:'Location/Airship_Echoes',
+    text:`<p>You stand still while others board. The platform empties. In the new quiet, the echoes resolve: your own breathing, returned to you from the domed ceiling above, three seconds delayed, pitched slightly higher by the geometry of the space.</p><p>You are hearing yourself as architecture hears you. The Machine built this hall and it has been listening to everyone who ever stood here, absorbing their sounds, returning them subtly wrong.</p>`,
+    choices:[
+      { text:'Board the airship before it departs', to:'airship', key:'A' },
+      { text:'Return to the corridors', to:'corridor', key:'B' }
+    ]
+  },
+  airship: {
+    region:'The Airship', label:'III',
+    title:'The Airship',
+    synth:'airship',
+    wwiseState:'Location/Airship_Flight',
+    text:`<p class="stage-direction">Above the earth, sealed in glass</p><p>The vessel moves without sensation. Through the windows — which you try not to look at — the surface passes below. Brown, grey, green. Mountains that mean nothing.</p><p>The music during the Australian period begins. It is familiar: the same programme, generated by the Machine, as it has been for years. Harmonics that fill the cabin like warm fluid.</p>`,
+    choices:[
+      { text:'Look down at the surface despite yourself', to:'airship_look', key:'A' },
+      { text:'Close your eyes and surrender to the music', to:'airship_music', key:'B' },
+      { text:'Speak to the passenger beside you', to:'airship_kuno', key:'C' }
+    ]
+  },
+  airship_look: {
+    region:'The Airship', label:'III',
+    title:'Looking Down',
+    synth:'airship_look',
+    wwiseState:'Location/Airship_SurfaceView',
+    text:`<p>The Himalayas pass beneath you. They are not what the lectures described. The lectures described geology — formations, periods, the action of forces. What you see is something else entirely. Light striking snow at an angle that produces colour the Machine's lighting has never attempted.</p><p>For a moment the music falters — or perhaps it is your attention that falters, pulled away from the Machine's composition toward something it cannot contain.</p>`,
+    choices:[
+      { text:'You need to reach the surface', to:'surface_desire', key:'A' },
+      { text:'Close the blind and return to the programme', to:'airship_music', key:'B' }
+    ]
+  },
+  airship_music: {
+    region:'The Airship', label:'III',
+    title:'The Programme',
+    synth:'airship_surrender',
+    wwiseState:'Location/Airship_Programme',
+    text:`<p>You let the music take you. It is comfortable. It asks nothing. It describes a world in which everything functions, everything connects, everything hums at the correct frequency.</p><p>But there — in bar 342, as there has been for the last eleven months — a moment where two harmonics collide in a way the original programme did not intend. A flaw. A beautiful flaw. No one has corrected it. Perhaps no one has noticed.</p><p>Perhaps the Machine cannot hear its own mistakes.</p>`,
+    choices:[
+      { text:'Return to your cell when the airship lands', to:'cell', key:'A' },
+      { text:'Seek out the source of the flaw', to:'corridor_deep', key:'B' }
+    ]
+  },
+  airship_kuno: {
+    region:'The Airship', label:'III',
+    title:'Kuno',
+    synth:'airship_kuno',
+    wwiseState:'Location/Airship_Kuno',
+    text:`<p class="stage-direction">He is young. He is not looking at a screen</p><p>"I have been to the surface," he says, without preamble. As if continuing a conversation you have already been having. "I climbed out through the ventilation shaft in Sector 7. The Mending Apparatus tried to pull me back."</p><p>He speaks quietly but without fear. "The stars, Vashti. You can hear them. They make a sound — not the sound the Machine assigns them in the astronomy programme. Their real sound. It is silence, but it is a silence that has texture."</p>`,
+    choices:[
+      { text:'"How do I reach the surface?"', to:'surface_desire', key:'A' },
+      { text:'"You are speaking nonsense. The surface is uninhabitable."', to:'airship_deny', key:'B' }
+    ]
+  },
+  airship_deny: {
+    region:'The Airship', label:'III',
+    title:'Denial',
+    synth:'airship_deny',
+    wwiseState:'Location/Airship_Deny',
+    text:`<p>"Of course," Kuno says. He smiles — an expression you have not seen on a face in years. Faces appear on screens, delivering lectures. They do not smile.</p><p>"The Machine provides everything we need," he says, and you cannot tell if he is agreeing with you or quoting something.</p><p>The airship lands. The music during the Australian period ends. The same harmonic flaw passes, unnoticed, one more time.</p>`,
+    choices:[
+      { text:'Return to your cell', to:'cell', key:'A' },
+      { text:'Follow Kuno', to:'surface_desire', key:'B' }
+    ]
+  },
+
+  // ── ACT IV: Toward the Surface ──
+  surface_desire: {
+    region:'The Surface', label:'IV',
+    title:'The Way Up',
+    synth:'surface_desire',
+    wwiseState:'Location/Surface_Approach',
+    text:`<p class="stage-direction">You have decided</p><p>Kuno described the route: through the lower corridors, past the Mending Apparatus, through ventilation shaft E-17. The shaft is not monitored — or rather, it is monitored, but the Mending Apparatus has been responding slowly. Its attention is elsewhere.</p><p>The Machine is distracted by its own decay.</p>`,
+    choices:[
+      { text:'Enter the ventilation shaft', to:'surface_threshold', key:'A' },
+      { text:'Visit the Mending Apparatus first — understand what is failing', to:'mending', key:'B' }
+    ]
+  },
+  surface_threshold: {
+    region:'The Surface', label:'IV',
+    title:'The Threshold',
+    synth:'surface_threshold',
+    wwiseState:'Location/Surface_Threshold',
+    text:`<p class="stage-direction">Between worlds</p><p>The shaft ends at a grating. Beyond it: wind. Not ventilation — wind. It moves unpredictably, changing direction, changing force. Through the grating you can see light that is not generated. Light that moves.</p><p>Your hand is on the grating. The metal is cold — actually cold, not temperature-regulated. This is the boundary. Behind you, the Machine hums. Ahead of you, something else entirely.</p>`,
+    choices:[
+      { text:'Push through', to:'surface', key:'A' },
+      { text:'You cannot. Return to the Machine', to:'corridor', key:'B' }
+    ]
+  },
+  surface: {
+    region:'The Surface', label:'IV',
+    title:'The Surface',
+    synth:'surface',
+    wwiseState:'Location/Surface_Open',
+    text:`<p class="stage-direction">Outside</p><p>Wind. Actual wind. It moves unpredictably, changing direction, changing force. The sun — which is not a lighting apparatus but a star — strikes the skin with uncomfortable warmth.</p><p>The hills roll away in every direction. Grass grows between stones. There are sounds the Machine never taught you: the movement of living things, the creak of the earth itself, water running somewhere unseen.</p><p>The air tastes of everything. It has never been filtered.</p>`,
+    choices:[
+      { text:'Walk toward the sound of water', to:'surface_water', key:'A' },
+      { text:'Stand still and listen to everything', to:'surface_listen', key:'B' },
+      { text:'Look back at the shaft — the Machine is calling you home', to:'surface_return', key:'C' }
+    ]
+  },
+  surface_water: {
+    region:'The Surface', label:'IV',
+    title:'Water',
+    synth:'surface_water',
+    wwiseState:'Location/Surface_Water',
+    text:`<p>A stream. Actual water, moving over stones, producing sounds that are not generated, not programmed, not repeatable. Each second is different from the last. Each splash is an original composition that will never be performed again.</p><p>The lecturer who spoke about the sea was describing this — but describing it the way the Machine describes everything: as data, as category, as something that can be captured and reproduced. It cannot. This sound is here, now, once.</p>`,
+    choices:[
+      { text:'Stay here', to:'surface_stay', key:'A' },
+      { text:'Return to the shaft before the Mending Apparatus notices', to:'surface_return', key:'B' }
+    ]
+  },
+  surface_listen: {
+    region:'The Surface', label:'IV',
+    title:'Everything at Once',
+    synth:'surface_listen',
+    wwiseState:'Location/Surface_Listen',
+    text:`<p>You stand still. The wind. Insects — a concept you knew only from lectures. Birds — their calls overlapping, interrupting, answering. The grass against itself. Your own heartbeat, which down in the Machine was masked by the hum and which here, in the quiet, is the loudest thing.</p><p>This is not silence. This is the opposite of silence. This is what sound is when no one is composing it.</p>`,
+    choices:[
+      { text:'You could stay here', to:'surface_stay', key:'A' },
+      { text:'Return — the Machine needs to know what you have heard', to:'surface_return', key:'B' }
+    ]
+  },
+  surface_stay: {
+    region:'The Surface', label:'IV',
+    title:'Remaining',
+    synth:'surface_stay',
+    wwiseState:'Location/Surface_Stay',
+    text:`<p>You sit. The earth is uneven beneath you — not the smooth, calculated surface of a cell floor, but ground that has its own opinions about shape. A stone presses into your thigh. You do not adjust. This discomfort is information the Machine never provided.</p><p>Hours pass. The light changes — not by switch, but by degrees, the star moving across the sky. The sounds change with it. Evening insects replace afternoon insects. The wind drops. A different kind of quiet arrives.</p><p>Somewhere far below, the Machine hums on without you.</p>`,
+    choices:[]
+  },
+  surface_return: {
+    region:'The Surface', label:'IV',
+    title:'The Return',
+    synth:'surface_return',
+    wwiseState:'Location/Surface_Return',
+    text:`<p>You lower yourself back through the grating. The Machine's air envelops you — warm, clean, dead. The hum returns, but it sounds different now. You have heard what it is not. You have heard what it replaced.</p><p>The shaft leads back down to the corridors. Everything is as it was. But you are carrying something the Machine cannot process: the memory of unfiltered sound.</p>`,
+    choices:[
+      { text:'Return to your cell', to:'cell', key:'A' },
+      { text:'Go to the Central Committee', to:'committee', key:'B' },
+      { text:'Find the Mending Apparatus — tell it what you heard', to:'mending', key:'C' }
+    ]
+  },
+
+  // ── ACT V: The Committee ──
+  committee: {
+    region:'The Central Committee', label:'V',
+    title:'The Central Committee',
+    synth:'committee',
+    wwiseState:'Location/Committee_Chamber',
+    text:`<p class="stage-direction">The administrative heart of the Machine</p><p>Here the last humans who understand anything meet to understand nothing. The Committee discusses the Machine as the Machine instructs them to discuss it.</p><p>The Mending Apparatus has been mentioned. There have been complaints. The music programme contains defects. The air in certain cells is imperfectly regulated. These are noted.</p><p>No one asks: what if the Machine cannot mend itself?</p>`,
+    choices:[
+      { text:'"The Machine is failing. I have heard it."', to:'committee_warn', key:'A' },
+      { text:'Listen to the Committee\'s proceedings', to:'committee_listen', key:'B' }
+    ]
+  },
+  committee_warn: {
+    region:'The Central Committee', label:'V',
+    title:'The Warning',
+    synth:'committee_warn',
+    wwiseState:'Location/Committee_Warning',
+    text:`<p>"The Machine," says the Committee Chair, "is the Machine. It has always functioned. It will always function. Your observation reflects a deficiency in your own sensory apparatus, not in the Machine's."</p><p>The others nod. The speaking apparatus records your complaint. It will be filed. It will not be read.</p><p>As you leave, the lights in the chamber flicker — just once, just for a moment. The Chair does not notice. The Committee does not notice. The Machine noticed, but the Machine cannot tell them.</p>`,
+    choices:[
+      { text:'Find the Mending Apparatus yourself', to:'mending', key:'A' },
+      { text:'Return to your cell — there is nothing more to do', to:'cell', key:'B' }
+    ]
+  },
+  committee_listen: {
+    region:'The Central Committee', label:'V',
+    title:'Proceedings',
+    synth:'committee_proceedings',
+    wwiseState:'Location/Committee_Proceedings',
+    text:`<p>The Committee speaks in a language of management. Item 4,719: the music programme during the Australian period contains a harmonic anomaly at bar 342. Resolution: the Mending Apparatus will attend to it. Item 4,720: air quality in Sector 12 has deviated by 0.3% from specification. Resolution: the Mending Apparatus will attend to it.</p><p>Everything is referred to the Mending Apparatus. The Mending Apparatus is referred to itself. No one has checked whether it is still listening.</p>`,
+    choices:[
+      { text:'Go to the Mending Apparatus', to:'mending', key:'A' },
+      { text:'Return to the corridors', to:'corridor', key:'B' }
+    ]
+  },
+
+  // ── ACT VI: The Mending Apparatus ──
+  mending: {
+    region:'The Mending Apparatus', label:'VI',
+    title:'The Mending Apparatus',
+    synth:'mending',
+    wwiseState:'Location/Mending_Main',
+    text:`<p class="stage-direction">The Machine's own organs of repair</p><p>You are not supposed to be here. No one comes here. The Mending Apparatus works automatically, beneath notice, beneath thought.</p><p>But the sounds are wrong. The rhythm has changed. Where once there was a steady pulse of maintenance, there are gaps — silences that fall like stones into water. Something is grinding that should not grind. Something is clicking that should not click.</p><p>The light flickers. This has never happened before.</p>`,
+    choices:[
+      { text:'Touch the Mending Apparatus', to:'mending_touch', key:'A' },
+      { text:'Follow the grinding sound deeper', to:'mending_deep', key:'B' },
+      { text:'Leave — this place is not for humans', to:'corridor', key:'C' }
+    ]
+  },
+  mending_touch: {
+    region:'The Mending Apparatus', label:'VI',
+    title:'Contact',
+    synth:'mending_touch',
+    wwiseState:'Location/Mending_Touch',
+    text:`<p>You place your hand on the housing of the Mending Apparatus. It vibrates — a complex vibration, dozens of frequencies layered on top of each other. Through your palm you can feel it working: fixing, adjusting, compensating.</p><p>But you can also feel it failing. Among the purposeful vibrations there is a tremor — involuntary, unintended. The Mending Apparatus is shaking. It is repairing itself while it repairs everything else, and the repairs of the repairs need repairing.</p><p>It is an infinite regression of maintenance, and it is losing.</p>`,
+    choices:[
+      { text:'There is nothing you can do. Return to your cell.', to:'cell', key:'A' },
+      { text:'Wait. Listen to the Machine die.', to:'collapse_prelude', key:'B' }
+    ]
+  },
+  mending_deep: {
+    region:'The Mending Apparatus', label:'VI',
+    title:'The Core',
+    synth:'mending_deep',
+    wwiseState:'Location/Mending_Core',
+    text:`<p class="stage-direction">Deeper than anyone has been in generations</p><p>The grinding leads you to a chamber where the Machine's oldest components still turn. These parts were built by human hands. You can see the tool marks — imprecise, irregular, beautiful in their imperfection.</p><p>They are wearing out. No one alive knows how to replace them. The Mending Apparatus has been patching around them for decades, building compensatory systems to absorb their increasing failures, but the core is original, and the core is dying.</p>`,
+    choices:[
+      { text:'Return to the surface — there is life there, at least', to:'surface_desire', key:'A' },
+      { text:'Wait here. When the core stops, you will hear it first.', to:'collapse_prelude', key:'B' }
+    ]
+  },
+
+  // ── ACT VII: The Machine Stops ──
+  collapse_prelude: {
+    region:'The Machine Stops', label:'VII',
+    title:'The Last Maintenance Cycle',
+    synth:'collapse_prelude',
+    wwiseState:'Location/Collapse_Prelude',
+    text:`<p>It begins slowly. A change in pitch — the fundamental frequency of the Machine's hum drops by a quarter tone. Then another quarter tone. The intervals between failures shorten.</p><p>The light does not flicker now. It dims, steadily, as if the Machine is closing its eyes.</p>`,
+    choices:[
+      { text:'Wait', to:'collapse', key:'A' }
+    ]
+  },
+  collapse: {
+    region:'The Machine Stops', label:'VII',
+    title:'The Machine Stops',
+    synth:'collapse',
+    wwiseState:'Location/Collapse_Final',
+    text:`<p class="stage-direction">Silence, then everything at once</p><p>It begins with the beds. They will not retract. Then the music ceases. The artificial fruit stops rolling along its appointed grooves. The speaking apparatus goes silent mid-sentence.</p><p>People gather in the corridors for the first time in years, not to exchange ideas but to touch one another, to confirm that bodies still exist. The air grows foul. The light goes out in sections.</p><p>In the darkness, Kuno finds Vashti. They hold each other. Above them, through cracks in the earth, they can see the stars — the actual stars, which the Machine had hidden.</p><p>"We have come back to our own. We die — but we have recaptured life."</p>`,
+    choices:[]
+  }
+};
+
+// ═══════════════════════════════════════════════════════════
+// AUDIO ENGINE
+// ═══════════════════════════════════════════════════════════
+let audioCtx=null, synthNodes=[], masterGain=null, synthGainNode=null, isMuted=false;
+let currentNodeId=null, navHistory=[], animFrame=null;
+const userLayers={};
+for(const id in NODES) userLayers[id]=[];
+
+const canvas=document.getElementById('ambient-canvas'), cctx=canvas.getContext('2d');
+let particles=[];
+function resizeCanvas(){canvas.width=window.innerWidth;canvas.height=window.innerHeight}
+window.addEventListener('resize',resizeCanvas); resizeCanvas();
+
+function initParticles(synthType){
+  particles=[];
+  const P={
+    cell:['#b87333','#8b5e2b','#3a2a1a'], cell_music:['#b87333','#d4944a','#8b5e2b'],
+    cell_deep:['#6b4a8f','#b87333','#3a2a4f'], cell_hum:['#4a4a3a','#6b6850','#2a2a1a'],
+    cell_lecture:['#7a8b6b','#b87333','#5a6b4a'], cell_aperture:['#8b7a3a','#b89733','#5a4a1a'],
+    cell_report:['#5a6b7a','#b87333','#3a4a5a'],
+    corridor:['#4a5568','#2d3748','#1a202c'], corridor_deep:['#3a2d48','#5a4568','#1a102c'],
+    corridor_listen:['#5a3d58','#7a5578','#2a1d38'], corridor_narrow:['#6b5a3a','#4a3a2a','#2a1a0a'],
+    airship:['#5b7fa5','#3a5a7c','#1e3a5c'], airship_platform:['#4a6a8a','#3a5a7a','#2a4a6a'],
+    airship_echoes:['#6a7a9a','#4a5a7a','#3a4a6a'], airship_look:['#7a9ab5','#5a7a9c','#3a5a7c'],
+    airship_surrender:['#5a6a8a','#4a5a7a','#3a4a6a'], airship_kuno:['#5a8a6a','#3a6a4a','#2a5a3a'],
+    airship_deny:['#5a6a7a','#4a5a6a','#3a4a5a'],
+    surface:['#6b8f5e','#4a7a3a','#8fa86b'], surface_desire:['#5a7a4e','#3a6a2a','#7f985b'],
+    surface_threshold:['#8a7a4a','#6a5a3a','#4a3a2a'], surface_water:['#4a7a8f','#3a6a7a','#5a8a9f'],
+    surface_listen:['#7a9f6e','#5a8a4a','#9fb87b'], surface_stay:['#8aaf7e','#6a9a5a','#afcf8b'],
+    surface_return:['#6a7a5a','#4a5a3a','#8a9b7a'],
+    committee:['#7a6b8f','#5a4b6f','#3a2b4f'], committee_warn:['#8a4b4f','#6a3b3f','#4a2b2f'],
+    committee_proceedings:['#6a6b7f','#4a4b5f','#3a3b4f'],
+    mending:['#8b3a3a','#b87333','#6b4a2a'], mending_touch:['#9b4a3a','#c88343','#7b5a3a'],
+    mending_deep:['#6b2a2a','#9b5333','#4b3a1a'],
+    collapse_prelude:['#3a2a2e','#1a1a1e','#4a2a1a'],
+    collapse:['#1a1a2e','#2a1a1a','#0a0a1a']
+  };
+  const synthGroup = synthType.startsWith('surface') ? 'surface' :
+                     synthType.startsWith('airship') ? 'airship' :
+                     synthType.startsWith('cell') ? 'cell' : null;
+  const c=P[synthType]||P[synthGroup]||P.cell;
+  const isSurface = synthType.startsWith('surface');
+  for(let i=0;i<60;i++) particles.push({
+    x:Math.random()*canvas.width, y:Math.random()*canvas.height,
+    r:Math.random()*2.5+0.5,
+    vx:(Math.random()-0.5)*(isSurface?1.5:0.3),
+    vy:(Math.random()-0.5)*(isSurface?1.2:0.2),
+    color:c[Math.floor(Math.random()*c.length)],
+    alpha:Math.random()*0.5+0.1
+  });
+}
+function animateCanvas(){
+  cctx.fillStyle='rgba(10,12,16,0.15)';cctx.fillRect(0,0,canvas.width,canvas.height);
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=canvas.width;if(p.x>canvas.width)p.x=0;if(p.y<0)p.y=canvas.height;if(p.y>canvas.height)p.y=0;cctx.beginPath();cctx.arc(p.x,p.y,p.r,0,Math.PI*2);cctx.fillStyle=p.color;cctx.globalAlpha=p.alpha;cctx.fill()}
+  cctx.globalAlpha=1;animFrame=requestAnimationFrame(animateCanvas);
+}
+
+function createNoise(a,d){const b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),dd=b.getChannelData(0);for(let i=0;i<dd.length;i++)dd[i]=Math.random()*2-1;return b}
+function stopSynth(){for(const n of synthNodes){try{if(n.stop)n.stop();if(n.disconnect)n.disconnect()}catch(e){}}synthNodes=[]}
+function stopUserAudio(id){for(const l of userLayers[id]){if(l.source){try{l.source.stop();l.source.disconnect()}catch(e){}l.source=null}if(l.gainNode){try{l.gainNode.disconnect()}catch(e){}l.gainNode=null}}}
+function startUserAudio(id){for(const l of userLayers[id]){if(!l.buffer)continue;const s=audioCtx.createBufferSource();s.buffer=l.buffer;s.loop=l.loop;const g=audioCtx.createGain();g.gain.value=l.vol;s.connect(g);g.connect(masterGain);s.start(0);l.source=s;l.gainNode=g;if(!l.loop)s.onended=()=>{l.source=null}}}
+
+function rev(inp,t,fb){const d=audioCtx.createDelay(5);d.delayTime.value=t;const f=audioCtx.createGain();f.gain.value=fb;const fl=audioCtx.createBiquadFilter();fl.type='lowpass';fl.frequency.value=2000;inp.connect(d);d.connect(fl);fl.connect(f);f.connect(d);d.connect(synthGainNode);return[d,f,fl]}
+
+function buildSynth(type){
+  if(!audioCtx)return;stopSynth();const now=audioCtx.currentTime,N=[];
+
+  // Map variant synth types to base synth engines with parameter variations
+  const BASE={
+    cell:'cell', cell_music:'cell_music', cell_deep:'cell_deep', cell_hum:'cell_hum',
+    cell_lecture:'cell_lecture', cell_aperture:'cell_aperture', cell_report:'cell',
+    corridor:'corridor', corridor_deep:'corridor_deep', corridor_listen:'corridor_listen',
+    corridor_narrow:'corridor_narrow',
+    airship:'airship', airship_platform:'airship_platform', airship_echoes:'airship_echoes',
+    airship_look:'airship', airship_surrender:'airship_surrender', airship_kuno:'airship',
+    airship_deny:'airship',
+    surface:'surface', surface_desire:'surface_desire', surface_threshold:'surface_threshold',
+    surface_water:'surface_water', surface_listen:'surface_listen', surface_stay:'surface_stay',
+    surface_return:'surface_return',
+    committee:'committee', committee_warn:'committee_warn', committee_proceedings:'committee',
+    mending:'mending', mending_touch:'mending_touch', mending_deep:'mending_deep',
+    collapse_prelude:'collapse_prelude', collapse:'collapse'
+  };
+  const eng = BASE[type]||'cell';
+
+  // ── CELL variants ──
+  if(eng==='cell'||eng==='cell_hum'||eng==='cell_aperture'||eng==='cell_lecture'){
+    const freqs = eng==='cell_aperture'?[48,96,72,144]:eng==='cell_lecture'?[60,120,90,180]:[55,110,82.5,165];
+    const gain = eng==='cell_hum'?0.02:0.015;
+    const cutoff = eng==='cell_hum'?200:eng==='cell_aperture'?400:300;
+    for(const f of freqs){const o=audioCtx.createOscillator();o.type='sawtooth';o.frequency.value=f;const g=audioCtx.createGain();g.gain.value=gain;const fl=audioCtx.createBiquadFilter();fl.type='lowpass';fl.frequency.value=cutoff+Math.random()*200;fl.Q.value=2;const l=audioCtx.createOscillator();l.frequency.value=0.05+Math.random()*0.1;const lg=audioCtx.createGain();lg.gain.value=80;l.connect(lg);lg.connect(fl.frequency);l.start(now);o.connect(fl);fl.connect(g);g.connect(synthGainNode);o.start(now);N.push(o,g,fl,l,lg)}
+    if(eng==='cell_aperture'){const w=audioCtx.createBufferSource();w.buffer=createNoise(audioCtx,3);w.loop=true;const wf=audioCtx.createBiquadFilter();wf.type='highpass';wf.frequency.value=2000;const wg=audioCtx.createGain();wg.gain.value=0.015;w.connect(wf);wf.connect(wg);wg.connect(synthGainNode);w.start(now);N.push(w,wf,wg)}
+    else{const ns=audioCtx.createBufferSource();ns.buffer=createNoise(audioCtx,4);ns.loop=true;const nf=audioCtx.createBiquadFilter();nf.type='bandpass';nf.frequency.value=200;nf.Q.value=8;const ng=audioCtx.createGain();ng.gain.value=eng==='cell_hum'?0.04:0.03;ns.connect(nf);nf.connect(ng);ng.connect(synthGainNode);ns.start(now);N.push(ns,nf,ng)}
+  }
+  else if(eng==='cell_music'){
+    // Ethereal pads — the Machine's music programme
+    for(const f of[220,330,440,550]){const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=f;const g=audioCtx.createGain();g.gain.value=0.012;const l=audioCtx.createOscillator();l.frequency.value=0.2+Math.random()*0.3;const lg=audioCtx.createGain();lg.gain.value=0.005;l.connect(lg);lg.connect(g.gain);l.start(now);o.connect(g);g.connect(synthGainNode);N.push(...rev(g,0.5,0.35));o.start(now);N.push(o,g,l,lg)}
+    const sub=audioCtx.createOscillator();sub.type='sine';sub.frequency.value=55;const sg=audioCtx.createGain();sg.gain.value=0.02;sub.connect(sg);sg.connect(synthGainNode);sub.start(now);N.push(sub,sg);
+  }
+  else if(eng==='cell_deep'){
+    // Sub-harmonic investigation — deep drones with beating
+    for(const f of[36,36.5,72,73]){const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=f;const g=audioCtx.createGain();g.gain.value=0.02;o.connect(g);g.connect(synthGainNode);o.start(now);N.push(o,g)}
+    const ns=audioCtx.createBufferSource();ns.buffer=createNoise(audioCtx,5);ns.loop=true;const nf=audioCtx.createBiquadFilter();nf.type='lowpass';nf.frequency.value=100;const ng=audioCtx.createGain();ng.gain.value=0.04;ns.connect(nf);nf.connect(ng);ng.connect(synthGainNode);ns.start(now);N.push(ns,nf,ng);
+  }
+  // ── CORRIDOR variants ──
+  else if(eng==='corridor'){
+    const dr=audioCtx.createOscillator();dr.type='sine';dr.frequency.value=65;const dg=audioCtx.createGain();dg.gain.value=0.025;dr.connect(dg);dg.connect(synthGainNode);dr.start(now);N.push(dr,dg);
+    for(const f of[440,587,784]){const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=f;const g=audioCtx.createGain();g.gain.value=0;const iv=2+Math.random()*4;(function p(){const t=audioCtx.currentTime;g.gain.setValueAtTime(0.008,t);g.gain.exponentialRampToValueAtTime(0.0001,t+1.5);setTimeout(p,iv*1000+Math.random()*2000)})();o.connect(g);g.connect(synthGainNode);N.push(...rev(g,0.3,0.4));o.start(now);N.push(o,g)}
+  }
+  else if(eng==='corridor_deep'){
+    const dr=audioCtx.createOscillator();dr.type='sawtooth';dr.frequency.value=40;const df=audioCtx.createBiquadFilter();df.type='lowpass';df.frequency.value=120;const dg=audioCtx.createGain();dg.gain.value=0.035;dr.connect(df);df.connect(dg);dg.connect(synthGainNode);dr.start(now);N.push(dr,df,dg);
+    // Pumps and compressors
+    (function pump(){const o=audioCtx.createOscillator();o.type='square';o.frequency.value=30;const g=audioCtx.createGain();g.gain.setValueAtTime(0.015,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.3);o.connect(g);g.connect(synthGainNode);o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+0.35);setTimeout(pump,800+Math.random()*400)})();
+    const ns=audioCtx.createBufferSource();ns.buffer=createNoise(audioCtx,3);ns.loop=true;const nf=audioCtx.createBiquadFilter();nf.type='bandpass';nf.frequency.value=300;nf.Q.value=5;const ng=audioCtx.createGain();ng.gain.value=0.015;ns.connect(nf);nf.connect(ng);ng.connect(synthGainNode);ns.start(now);N.push(ns,nf,ng);
+  }
+  else if(eng==='corridor_listen'){
+    // Heartbeat layers
+    for(const [f,r] of[[0.7,0.03],[0.11,0.02],[0.017,0.025]]){const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=80;const g=audioCtx.createGain();g.gain.value=0;const l=audioCtx.createOscillator();l.frequency.value=f;const lg=audioCtx.createGain();lg.gain.value=r;l.connect(lg);lg.connect(g.gain);l.start(now);o.connect(g);g.connect(synthGainNode);o.start(now);N.push(o,g,l,lg)}
+    // The arrhythmic skip
+    (function skip(){const o=audioCtx.createOscillator();o.type='triangle';o.frequency.value=120+Math.random()*60;const g=audioCtx.createGain();g.gain.setValueAtTime(0.015,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.1);o.connect(g);g.connect(synthGainNode);o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+0.15);setTimeout(skip,84000+Math.random()*14000)})(); // ~87-98 seconds
+  }
+  else if(eng==='corridor_narrow'){
+    // Claustrophobic filtered noise
+    const ns=audioCtx.createBufferSource();ns.buffer=createNoise(audioCtx,4);ns.loop=true;const nf=audioCtx.createBiquadFilter();nf.type='bandpass';nf.frequency.value=500;nf.Q.value=12;const l=audioCtx.createOscillator();l.frequency.value=0.08;const lg=audioCtx.createGain();lg.gain.value=200;l.connect(lg);lg.connect(nf.frequency);l.start(now);const ng=audioCtx.createGain();ng.gain.value=0.03;ns.connect(nf);nf.connect(ng);ng.connect(synthGainNode);ns.start(now);N.push(ns,nf,ng,l,lg);
+    // Wind through cracks
+    const w=audioCtx.createBufferSource();w.buffer=createNoise(audioCtx,3);w.loop=true;const wf=audioCtx.createBiquadFilter();wf.type='highpass';wf.frequency.value=4000;const wg=audioCtx.createGain();wg.gain.value=0.008;w.connect(wf);wf.connect(wg);wg.connect(synthGainNode);w.start(now);N.push(w,wf,wg);
+  }
+  // ── AIRSHIP variants ──
+  else if(eng==='airship_platform'){
+    // Vast reverberant space
+    const ns=audioCtx.createBufferSource();ns.buffer=createNoise(audioCtx,3);ns.loop=true;const nf=audioCtx.createBiquadFilter();nf.type='lowpass';nf.frequency.value=600;const ng=audioCtx.createGain();ng.gain.value=0.02;ns.connect(nf);nf.connect(ng);ng.connect(synthGainNode);N.push(...rev(ng,0.8,0.5));ns.start(now);N.push(ns,nf,ng);
+    const dr=audioCtx.createOscillator();dr.type='sine';dr.frequency.value=55;const dg=audioCtx.createGain();dg.gain.value=0.015;dr.connect(dg);dg.connect(synthGainNode);dr.start(now);N.push(dr,dg);
+  }
+  else if(eng==='airship_echoes'){
+    // Breathing echoes from the dome
+    (function breath(){const ns=audioCtx.createBufferSource();ns.buffer=createNoise(audioCtx,0.3);const nf=audioCtx.createBiquadFilter();nf.type='bandpass';nf.frequency.value=400+Math.random()*200;nf.Q.value=3;const ng=audioCtx.createGain();ng.gain.setValueAtTime(0.01,audioCtx.currentTime);ng.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+1.5);ns.connect(nf);nf.connect(ng);ng.connect(synthGainNode);N.push(...rev(ng,1.2,0.6));ns.start(audioCtx.currentTime);setTimeout(breath,3000+Math.random()*2000)})();
+    const dr=audioCtx.createOscillator();dr.type='sine';dr.frequency.value=48;const dg=audioCtx.createGain();dg.gain.value=0.01;dr.connect(dg);dg.connect(synthGainNode);dr.start(now);N.push(dr,dg);
+  }
+  else if(eng==='airship'){
+    const en=audioCtx.createOscillator();en.type='triangle';en.frequency.value=42;const eg=audioCtx.createGain();eg.gain.value=0.04;en.connect(eg);eg.connect(synthGainNode);en.start(now);N.push(en,eg);
+    const w=audioCtx.createBufferSource();w.buffer=createNoise(audioCtx,4);w.loop=true;const wf=audioCtx.createBiquadFilter();wf.type='bandpass';wf.frequency.value=800;wf.Q.value=3;const wl=audioCtx.createOscillator();wl.frequency.value=0.15;const wlg=audioCtx.createGain();wlg.gain.value=300;wl.connect(wlg);wlg.connect(wf.frequency);wl.start(now);const wg=audioCtx.createGain();wg.gain.value=0.02;w.connect(wf);wf.connect(wg);wg.connect(synthGainNode);w.start(now);N.push(w,wf,wg,wl,wlg);
+  }
+  else if(eng==='airship_surrender'){
+    // Lush machine music with the flaw
+    for(const f of[220,277.2,330,440]){const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=f;const g=audioCtx.createGain();g.gain.value=0.01;o.connect(g);g.connect(synthGainNode);N.push(...rev(g,0.6,0.4));o.start(now);N.push(o,g)}
+    // The flaw — periodic dissonance
+    (function flaw(){const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=443;const g=audioCtx.createGain();g.gain.setValueAtTime(0.008,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+2);o.connect(g);g.connect(synthGainNode);o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+2.5);setTimeout(flaw,8000)})();
+  }
+  // ── SURFACE variants ──
+  else if(eng==='surface_desire'){
+    const dr=audioCtx.createOscillator();dr.type='sine';dr.frequency.value=55;const dg=audioCtx.createGain();dg.gain.value=0.02;dr.connect(dg);dg.connect(synthGainNode);dr.start(now);N.push(dr,dg);
+    // Anticipation — ascending tones
+    (function asc(){const o=audioCtx.createOscillator();o.type='sine';const f=200+Math.random()*400;o.frequency.setValueAtTime(f,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.5,audioCtx.currentTime+2);const g=audioCtx.createGain();g.gain.setValueAtTime(0.008,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+2);o.connect(g);g.connect(synthGainNode);o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+2.5);setTimeout(asc,3000+Math.random()*2000)})();
+  }
+  else if(eng==='surface_threshold'){
+    // Machine hum crossfading with wind
+    const dr=audioCtx.createOscillator();dr.type='sawtooth';dr.frequency.value=55;const df=audioCtx.createBiquadFilter();df.type='lowpass';df.frequency.value=200;const dg=audioCtx.createGain();dg.gain.value=0.02;dr.connect(df);df.connect(dg);dg.connect(synthGainNode);dr.start(now);N.push(dr,df,dg);
+    const w=audioCtx.createBufferSource();w.buffer=createNoise(audioCtx,4);w.loop=true;const wf=audioCtx.createBiquadFilter();wf.type='lowpass';wf.frequency.value=800;const wg=audioCtx.createGain();wg.gain.value=0.025;w.connect(wf);wf.connect(wg);wg.connect(synthGainNode);w.start(now);N.push(w,wf,wg);
+  }
+  else if(eng==='surface'){
+    const w=audioCtx.createBufferSource();w.buffer=createNoise(audioCtx,5);w.loop=true;const wf=audioCtx.createBiquadFilter();wf.type='lowpass';wf.frequency.value=1200;const wl=audioCtx.createOscillator();wl.frequency.value=0.08;const wlg=audioCtx.createGain();wlg.gain.value=600;wl.connect(wlg);wlg.connect(wf.frequency);wl.start(now);const wg=audioCtx.createGain();wg.gain.value=0.05;w.connect(wf);wf.connect(wg);wg.connect(synthGainNode);w.start(now);N.push(w,wf,wg,wl,wlg);
+    (function ch(){const o=audioCtx.createOscillator();o.type='sine';const b=1800+Math.random()*2000;o.frequency.setValueAtTime(b,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(b*1.3,audioCtx.currentTime+0.05);o.frequency.exponentialRampToValueAtTime(b*0.8,audioCtx.currentTime+0.12);const g=audioCtx.createGain();g.gain.setValueAtTime(0.01,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.2);o.connect(g);g.connect(synthGainNode);o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+0.25);setTimeout(ch,1500+Math.random()*5000)})();
+  }
+  else if(eng==='surface_water'){
+    // Stream — irregular filtered noise bursts
+    const w=audioCtx.createBufferSource();w.buffer=createNoise(audioCtx,5);w.loop=true;const wf=audioCtx.createBiquadFilter();wf.type='bandpass';wf.frequency.value=2000;wf.Q.value=1;const wl=audioCtx.createOscillator();wl.frequency.value=2+Math.random();const wlg=audioCtx.createGain();wlg.gain.value=1000;wl.connect(wlg);wlg.connect(wf.frequency);wl.start(now);const wg=audioCtx.createGain();wg.gain.value=0.03;w.connect(wf);wf.connect(wg);wg.connect(synthGainNode);w.start(now);N.push(w,wf,wg,wl,wlg);
+    // Low rumble of flowing water
+    const r=audioCtx.createBufferSource();r.buffer=createNoise(audioCtx,4);r.loop=true;const rf=audioCtx.createBiquadFilter();rf.type='lowpass';rf.frequency.value=300;const rg=audioCtx.createGain();rg.gain.value=0.03;r.connect(rf);rf.connect(rg);rg.connect(synthGainNode);r.start(now);N.push(r,rf,rg);
+  }
+  else if(eng==='surface_listen'){
+    // Everything — layered natural sounds
+    const w=audioCtx.createBufferSource();w.buffer=createNoise(audioCtx,5);w.loop=true;const wf=audioCtx.createBiquadFilter();wf.type='lowpass';wf.frequency.value=1500;const wg=audioCtx.createGain();wg.gain.value=0.04;w.connect(wf);wf.connect(wg);wg.connect(synthGainNode);w.start(now);N.push(w,wf,wg);
+    // Birdsong
+    (function bird(){const o=audioCtx.createOscillator();o.type='sine';const b=2000+Math.random()*3000;o.frequency.setValueAtTime(b,audioCtx.currentTime);o.frequency.setValueAtTime(b*1.2,audioCtx.currentTime+0.03);o.frequency.setValueAtTime(b*0.9,audioCtx.currentTime+0.06);o.frequency.setValueAtTime(b*1.1,audioCtx.currentTime+0.09);const g=audioCtx.createGain();g.gain.setValueAtTime(0.008,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.15);o.connect(g);g.connect(synthGainNode);o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+0.2);setTimeout(bird,800+Math.random()*3000)})();
+    // Heartbeat
+    (function hb(){const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=50;const g=audioCtx.createGain();g.gain.setValueAtTime(0.02,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.2);o.connect(g);g.connect(synthGainNode);o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+0.25);setTimeout(hb,850)})();
+  }
+  else if(eng==='surface_stay'){
+    // Peaceful evening — slow gentle sounds
+    const w=audioCtx.createBufferSource();w.buffer=createNoise(audioCtx,5);w.loop=true;const wf=audioCtx.createBiquadFilter();wf.type='lowpass';wf.frequency.value=600;const wg=audioCtx.createGain();wg.gain.value=0.025;w.connect(wf);wf.connect(wg);wg.connect(synthGainNode);w.start(now);N.push(w,wf,wg);
+    // Evening insects
+    (function ins(){const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=4000+Math.random()*2000;const g=audioCtx.createGain();g.gain.setValueAtTime(0.004,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.5);o.connect(g);g.connect(synthGainNode);o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+0.6);setTimeout(ins,200+Math.random()*1500)})();
+  }
+  else if(eng==='surface_return'){
+    // Machine hum returning, mixed with memory of wind
+    const dr=audioCtx.createOscillator();dr.type='sawtooth';dr.frequency.value=55;const df=audioCtx.createBiquadFilter();df.type='lowpass';df.frequency.value=250;const dg=audioCtx.createGain();dg.gain.value=0.025;dr.connect(df);df.connect(dg);dg.connect(synthGainNode);dr.start(now);N.push(dr,df,dg);
+    const w=audioCtx.createBufferSource();w.buffer=createNoise(audioCtx,3);w.loop=true;const wf=audioCtx.createBiquadFilter();wf.type='lowpass';wf.frequency.value=400;const wg=audioCtx.createGain();wg.gain.value=0.01;w.connect(wf);wf.connect(wg);wg.connect(synthGainNode);w.start(now);N.push(w,wf,wg);
+  }
+  // ── COMMITTEE variants ──
+  else if(eng==='committee'||eng==='committee_warn'){
+    for(let i=0;i<3;i++){const ns=audioCtx.createBufferSource();ns.buffer=createNoise(audioCtx,3);ns.loop=true;const bf=audioCtx.createBiquadFilter();bf.type='bandpass';bf.frequency.value=300+i*200;bf.Q.value=12;const ng=audioCtx.createGain();ng.gain.value=eng==='committee_warn'?0.02:0.015;ns.connect(bf);bf.connect(ng);ng.connect(synthGainNode);ns.start(now);N.push(ns,bf,ng)}
+    if(eng==='committee_warn'){
+      // Flickering — unstable oscillator
+      const fl=audioCtx.createOscillator();fl.type='square';fl.frequency.value=0.5;const fg=audioCtx.createGain();fg.gain.value=0.01;fl.connect(fg);fg.connect(synthGainNode);fl.start(now);N.push(fl,fg);
+    }else{
+      (function tk(){const o=audioCtx.createOscillator();o.type='square';o.frequency.value=1000;const g=audioCtx.createGain();g.gain.setValueAtTime(0.008,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.05);o.connect(g);g.connect(synthGainNode);o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+0.06);setTimeout(tk,1200)})();
+    }
+  }
+  // ── MENDING variants ──
+  else if(eng==='mending'||eng==='mending_touch'||eng==='mending_deep'){
+    const gf = eng==='mending_deep'?100:150;
+    const gr=audioCtx.createBufferSource();gr.buffer=createNoise(audioCtx,2);gr.loop=true;const gfl=audioCtx.createBiquadFilter();gfl.type='bandpass';gfl.frequency.value=gf;gfl.Q.value=15;const gg=audioCtx.createGain();gg.gain.value=eng==='mending_deep'?0.05:0.04;gr.connect(gfl);gfl.connect(gg);gg.connect(synthGainNode);gr.start(now);N.push(gr,gfl,gg);
+    (function mc(){const o=audioCtx.createOscillator();o.type='sawtooth';o.frequency.value=200+Math.random()*800;const g=audioCtx.createGain();g.gain.setValueAtTime(0.015,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.08);o.connect(g);g.connect(synthGainNode);o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+0.1);setTimeout(mc,300+Math.random()*1500)})();
+    if(eng==='mending_touch'){
+      // Tremor — complex vibration
+      for(const f of[73,110,147]){const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=f;const g=audioCtx.createGain();g.gain.value=0.008;const tr=audioCtx.createOscillator();tr.frequency.value=5+Math.random()*3;const tg=audioCtx.createGain();tg.gain.value=0.004;tr.connect(tg);tg.connect(g.gain);tr.start(now);o.connect(g);g.connect(synthGainNode);o.start(now);N.push(o,g,tr,tg)}
+    }
+    if(eng==='mending_deep'){
+      // Old machinery — low grind
+      const wa=audioCtx.createOscillator();wa.type='sawtooth';wa.frequency.value=30;const wf=audioCtx.createBiquadFilter();wf.type='lowpass';wf.frequency.value=80;const wg=audioCtx.createGain();wg.gain.value=0.03;wa.connect(wf);wf.connect(wg);wg.connect(synthGainNode);wa.start(now);N.push(wa,wf,wg);
+    }
+  }
+  // ── COLLAPSE ──
+  else if(eng==='collapse_prelude'){
+    // Dropping pitch — the Machine powering down
+    const o=audioCtx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(55,now);o.frequency.linearRampToValueAtTime(45,now+30);const f=audioCtx.createBiquadFilter();f.type='lowpass';f.frequency.value=200;const g=audioCtx.createGain();g.gain.value=0.03;o.connect(f);f.connect(g);g.connect(synthGainNode);o.start(now);N.push(o,f,g);
+    // Irregular clicks speeding up
+    let interval=2000;(function cl(){const c=audioCtx.createOscillator();c.type='square';c.frequency.value=800;const cg=audioCtx.createGain();cg.gain.setValueAtTime(0.01,audioCtx.currentTime);cg.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.03);c.connect(cg);cg.connect(synthGainNode);c.start(audioCtx.currentTime);c.stop(audioCtx.currentTime+0.04);interval=Math.max(200,interval*0.95);setTimeout(cl,interval)})();
+  }
+  else if(eng==='collapse'){
+    // Near silence — a single high tone (the stars)
+    const st=audioCtx.createOscillator();st.type='sine';st.frequency.value=1047;const sg=audioCtx.createGain();sg.gain.value=0.005;st.connect(sg);sg.connect(synthGainNode);N.push(...rev(sg,0.8,0.5));st.start(now);N.push(st,sg);
+    // Very quiet breath noise
+    const ns=audioCtx.createBufferSource();ns.buffer=createNoise(audioCtx,6);ns.loop=true;const nf=audioCtx.createBiquadFilter();nf.type='lowpass';nf.frequency.value=200;const ng=audioCtx.createGain();ng.gain.value=0;const sl=audioCtx.createOscillator();sl.frequency.value=0.04;const slg=audioCtx.createGain();slg.gain.value=0.015;sl.connect(slg);slg.connect(ng.gain);sl.start(now);ns.connect(nf);nf.connect(ng);ng.connect(synthGainNode);ns.start(now);N.push(ns,nf,ng,sl,slg);
+  }
+  synthNodes=N;
+}
+
+// ═══════════════════════════════════════════════════════════
+// UI
+// ═══════════════════════════════════════════════════════════
+function valToDb(v){if(v<=0)return'-∞';return(20*Math.log10(v/100)).toFixed(0)+'dB'}
+function renderLayers(){
+  if(!currentNodeId)return;
+  const c=document.getElementById('user-layers');c.innerHTML='';
+  const layers=userLayers[currentNodeId];
+  for(let i=0;i<layers.length;i++){
+    const l=layers[i],row=document.createElement('div');row.className='audio-layer';
+    const lab=document.createElement('span');lab.className='layer-label';lab.textContent=l.name;
+    const lb=document.createElement('button');lb.className='layer-loop-btn'+(l.loop?' active':'');lb.textContent='LOOP';
+    lb.addEventListener('click',()=>{l.loop=!l.loop;if(l.source)l.source.loop=l.loop;renderLayers()});
+    const g=document.createElement('input');g.type='range';g.className='layer-gain';g.min=0;g.max=100;g.value=l.vol*100;
+    const db=document.createElement('span');db.className='layer-db';db.textContent=valToDb(l.vol*100);
+    g.addEventListener('input',()=>{l.vol=g.value/100;if(l.gainNode)l.gainNode.gain.value=l.vol;db.textContent=valToDb(g.value)});
+    const rm=document.createElement('button');rm.className='layer-remove';rm.textContent='×';
+    rm.addEventListener('click',()=>{if(l.source)try{l.source.stop()}catch(e){}if(l.gainNode)try{l.gainNode.disconnect()}catch(e){}layers.splice(i,1);renderLayers()});
+    row.append(lab,lb,g,db,rm);c.appendChild(row);
+  }
+}
+async function handleFiles(files,nodeId){
+  for(const file of files){
+    if(!file.type.startsWith('audio/')&&!/\.(wav|mp3|ogg|flac|aiff|m4a)$/i.test(file.name))continue;
+    try{
+      const ab=await file.arrayBuffer(),buf=await audioCtx.decodeAudioData(ab);
+      const l={name:file.name.replace(/\.[^.]+$/,''),buffer:buf,vol:0.7,loop:true,source:null,gainNode:null};
+      userLayers[nodeId].push(l);
+      if(currentNodeId===nodeId){
+        const s=audioCtx.createBufferSource();s.buffer=buf;s.loop=l.loop;const g=audioCtx.createGain();g.gain.value=l.vol;s.connect(g);g.connect(masterGain);s.start(0);l.source=s;l.gainNode=g;if(!l.loop)s.onended=()=>{l.source=null};
+      }
+      renderLayers();
+    }catch(e){console.warn('Could not decode:',file.name,e)}
+  }
+}
+
+const dropZone=document.getElementById('drop-zone'),fileInput=document.getElementById('file-input');
+dropZone.addEventListener('click',()=>fileInput.click());
+fileInput.addEventListener('change',e=>{if(currentNodeId&&e.target.files.length)handleFiles(e.target.files,currentNodeId);fileInput.value=''});
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover')});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('dragover');if(currentNodeId&&e.dataTransfer.files.length)handleFiles(e.dataTransfer.files,currentNodeId)});
+
+const synthSlider=document.getElementById('synth-gain'),synthDb=document.getElementById('synth-db');
+synthSlider.addEventListener('input',()=>{if(synthGainNode)synthGainNode.gain.value=synthSlider.value/100;synthDb.textContent=valToDb(synthSlider.value)});
+
+function renderTrail(){
+  const el=document.getElementById('trail');
+  if(navHistory.length<=1){el.innerHTML='';return}
+  el.innerHTML=navHistory.map((id,i)=>{
+    const n=NODES[id];
+    if(i===navHistory.length-1) return `<span style="color:var(--accent)">${n.title}</span>`;
+    return `<span onclick="goBack(${i})">${n.title}</span>`;
+  }).join('<span class="sep">›</span>');
+}
+
+function goBack(idx){
+  navHistory=navHistory.slice(0,idx+1);
+  enterNode(navHistory[idx],false);
+}
+
+// ═══════════════════════════════════════════════════════════
+// BACKGROUND IMAGES — per-node mapping with crossfade
+// ═══════════════════════════════════════════════════════════
+const NODE_IMAGES = {
+  cell:            'img/cell_idle.webp',
+  cell_music:      'img/cell_idle.webp',
+  cell_music_deep: 'img/cell_music_deep.webp',
+  cell_silence:    'img/cell_silence.webp',
+  cell_lecture:    'img/cell_lecture.webp',
+  cell_aperture:   'img/cell_aperture.webp',
+  cell_report:     'img/cell_idle.webp',
+  corridor:        'img/corridor_main.webp',
+  corridor_deep:   'img/corridor_pipes.webp',
+  corridor_listen: 'img/corridor_listening.webp',
+  corridor_narrow: 'img/corridor_junction.webp',
+  airship_platform:'img/airship_hangar.webp',
+  airship_echoes:  'img/airship_observation.webp',
+  airship:         'img/airship_cabin.webp',
+  airship_look:    'img/airship_descent.webp',
+  airship_music:   'img/airship_clouds.webp',
+  airship_kuno:    'img/airship_passengers.webp',
+  airship_deny:    'img/airship_departure.webp',
+  surface_desire:  'img/surface_hatchway.webp',
+  surface_threshold:'img/surface_egress.webp',
+  surface:         'img/surface_hillside.webp',
+  surface_water:   'img/surface_stream.webp',
+  surface_listen:  'img/surface_sky.webp',
+  surface_stay:    'img/surface_sunset.webp',
+  surface_return:  'img/surface_shaft.webp',
+  committee:       'img/committee_amphitheatre.webp',
+  committee_warn:  'img/committee_monitors.webp',
+  committee_listen:'img/committee_chamber.webp',
+  mending:         'img/mending_ceiling.webp',
+  mending_touch:   'img/mending_detail.webp',
+  mending_deep:    'img/mending_engine.webp',
+  collapse_prelude:'img/collapse_active.webp',
+  collapse:        'img/collapse_aftermath.webp'
+};
+let bgActive='a';
+const bgA=document.getElementById('bg-a'), bgB=document.getElementById('bg-b');
+function crossfadeBg(nodeId){
+  const src=NODE_IMAGES[nodeId]; if(!src)return;
+  const incoming=bgActive==='a'?bgB:bgA;
+  const outgoing=bgActive==='a'?bgA:bgB;
+  const img=new Image();
+  img.onload=()=>{incoming.style.backgroundImage=`url(${src})`;incoming.classList.add('active');outgoing.classList.remove('active');bgActive=bgActive==='a'?'b':'a'};
+  img.src=src;
+}
+
+function enterNode(nodeId,pushHistory=true){
+  const node=NODES[nodeId]; if(!node)return;
+  if(currentNodeId) stopUserAudio(currentNodeId);
+  if(pushHistory){
+    const idx=navHistory.indexOf(nodeId);
+    if(idx>=0) navHistory=navHistory.slice(0,idx+1);
+    else navHistory.push(nodeId);
+  }
+  currentNodeId=nodeId;
+
+  document.getElementById('space-label').textContent=`${node.region} · ${node.label}`;
+  document.getElementById('space-title').textContent=node.title;
+  document.getElementById('story-text').innerHTML=node.text;
+  document.getElementById('wwise-hint').textContent=`Wwise: ${node.wwiseState}`;
+
+  const cc=document.getElementById('choices-container');cc.innerHTML='';
+  if(node.choices.length===0){
+    const de=document.createElement('div');de.className='dead-end';de.textContent='— You have reached an ending —';cc.appendChild(de);
+    if(navHistory.length>1){const b=document.createElement('button');b.className='back-btn';b.textContent='← Go back';b.addEventListener('click',()=>{navHistory.pop();enterNode(navHistory[navHistory.length-1],false)});cc.appendChild(b)}
+  }else{
+    const ch=document.createElement('div');ch.className='choices';
+    for(const c of node.choices){
+      const btn=document.createElement('button');btn.className='choice-btn';
+      btn.innerHTML=`<span class="choice-key">${c.key}</span>${c.text}`;
+      btn.addEventListener('click',()=>enterNode(c.to));
+      ch.appendChild(btn);
+    }
+    cc.appendChild(ch);
+  }
+
+  renderTrail();
+  document.querySelector('.content-area').scrollTop=0;
+  buildSynth(node.synth);startUserAudio(nodeId);renderLayers();initParticles(node.synth);crossfadeBg(nodeId);
+}
+
+// Keyboard shortcuts for choices
+document.addEventListener('keydown',e=>{
+  if(!currentNodeId)return;
+  const node=NODES[currentNodeId];if(!node)return;
+  const key=e.key.toUpperCase();
+  const choice=node.choices.find(c=>c.key===key);
+  if(choice){e.preventDefault();enterNode(choice.to)}
+});
+
+document.getElementById('begin-btn').addEventListener('click',async()=>{
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  masterGain=audioCtx.createGain();masterGain.gain.value=0.7;masterGain.connect(audioCtx.destination);
+  synthGainNode=audioCtx.createGain();synthGainNode.gain.value=synthSlider.value/100;synthGainNode.connect(masterGain);
+  document.getElementById('intro-screen').style.display='none';
+  document.getElementById('space-view').classList.add('active');
+  enterNode('cell');animateCanvas();
+});
+
+document.getElementById('mute-btn').addEventListener('click',()=>{
+  isMuted=!isMuted;if(masterGain)masterGain.gain.value=isMuted?0:0.7;
+  document.getElementById('mute-btn').textContent=isMuted?'UNMUTE':'MUTE';
+  document.getElementById('waveform').classList.toggle('paused',isMuted);
+});
+</script>
+</body>
+</html>
